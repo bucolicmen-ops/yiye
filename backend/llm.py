@@ -19,8 +19,9 @@ SYSTEM = """你是一个只输出单文件 HTML 的前端工程师。
 - 样式里定义 --accent 颜色变量，方便之后只改主色。
 - 主标题用产品名。副标题只用一句短概括，不要整句照抄用户需求。
 - 必须包含 <meta name="viewport" content="width=device-width, initial-scale=1">。
-- 布局必须适配手机：用流式宽度、flex/grid + 媒体查询；窄屏（约 640px 以下）改为单列；避免固定像素宽布局和横向滚动。
+- 布局必须适配手机，这是硬要求：html/body 宽度 100% 且 overflow-x:hidden；用流式宽度、flex/grid + 媒体查询；窄屏（约 640px 以下）改为单列；禁止固定大像素宽（如 width:1200px）、禁止横向滚动。
 - 可点控件在触屏上够大（建议高度不少于 40px），表单与按钮可换行，不要挤在一行里放不下。
+- 图片、表格、代码块都要能在窄屏内完整显示，不要撑破页面。
 """
 
 
@@ -51,6 +52,7 @@ def revise_html(prompt: str, previous_html: str, instruction: str, storage_key: 
         SYSTEM
         + "\n在上一版 HTML 上按修改意见重做，输出完整的新 HTML。不要只给 diff。\n"
         + "保留原来的 localStorage 键，不要把已经存下的数据换到新键上。\n"
+        + "改完后页面仍必须适配手机，不能出现横向滚动。\n"
     )
     last_error: Optional[BaseException] = None
     for index, (clip_len, max_tokens) in enumerate(((45000, 12288), (28000, 12288), (16000, 16384))):

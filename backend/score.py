@@ -26,6 +26,11 @@ def score_html(html: str, prompt: str) -> Dict[str, Any]:
     add("完整页面", "<html" in lower and "<body" in lower and "</html>" in lower, 20)
     add("能输入或点击", bool(re.search(r"<button|<input|<textarea|<select", lower)), 20)
     add("数据写入 localStorage", "localstorage" in lower, 20)
+    add(
+        "含移动端 viewport",
+        bool(re.search(r'name=["\']viewport["\']', lower)) and "device-width" in lower,
+        5,
+    )
 
     external = bool(
         re.search(r"<script[^>]*\ssrc\s*=", lower)

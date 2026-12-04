@@ -93,28 +93,56 @@ function writeBag(key: string, values: Record<string, string>) {
   localStorage.setItem(key, JSON.stringify(values));
 }
 
+const MOBILE_GUARD = `
+<style id="yiye-preview-mobile">
+html, body {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box;
+}
+*, *::before, *::after { box-sizing: border-box; }
+img, video, canvas, svg {
+  max-width: 100% !important;
+  height: auto;
+}
+pre, code {
+  max-width: 100%;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+table {
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  html, body { overflow-x: hidden !important; }
+  body { min-width: 0 !important; }
+}
+</style>`;
+
 function injectPreview(html: string, scope: string): string {
   const shim = "<script>" + SHIM.split("__SCOPE__").join(scope) + "</script>";
   const csp = '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '" />';
-  const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
-  const lower = html.toLowerCase();
-  const hasViewport = lower.includes('name="viewport"') || lower.includes("name='viewport'");
-  const headInject = csp + (hasViewport ? "" : viewport) + shim;
+  const viewport =
+    '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />';
+  let page = html.replace(/<meta[^>]*name=["']viewport["'][^>]*>/gi, "");
+  const lower = page.toLowerCase();
+  const headInject = csp + viewport + MOBILE_GUARD + shim;
   const headAt = lower.indexOf("<head");
   if (headAt >= 0) {
-    const close = html.indexOf(">", headAt);
+    const close = page.indexOf(">", headAt);
     if (close >= 0) {
-      return html.slice(0, close + 1) + headInject + html.slice(close + 1);
+      return page.slice(0, close + 1) + headInject + page.slice(close + 1);
     }
   }
   const htmlAt = lower.indexOf("<html");
   if (htmlAt >= 0) {
-    const close = html.indexOf(">", htmlAt);
+    const close = page.indexOf(">", htmlAt);
     if (close >= 0) {
-      return html.slice(0, close + 1) + "<head>" + headInject + "</head>" + html.slice(close + 1);
+      return page.slice(0, close + 1) + "<head>" + headInject + "</head>" + page.slice(close + 1);
     }
   }
-  return headInject + html;
+  return headInject + page;
 }
 
 export function Frame({ projectId, version }: { projectId: string; version: Version }) {
