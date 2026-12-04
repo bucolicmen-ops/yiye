@@ -119,7 +119,7 @@ export function App() {
   const [config, setConfig] = useState<Config | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [current, setCurrent] = useState<Project | null>(null);
-  const [prompt, setPrompt] = useState(EXAMPLES[0].prompt);
+  const [prompt, setPrompt] = useState("");
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
@@ -477,7 +477,7 @@ export function App() {
               <h1>工作台</h1>
               <p>写一句话，先并行写出两个版本并打分择优。之后每改一次，对话里再多一个版本。</p>
               <p className="hint">写给谁、要完成什么、有什么偏好，一句话就够。</p>
-              <div className="hero-box">
+              <div className={prompt.trim() ? "hero-box filled" : "hero-box"}>
                 <textarea
                   className="hero-input"
                   value={prompt}

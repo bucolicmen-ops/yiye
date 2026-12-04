@@ -13,7 +13,7 @@ export function Composer({
 }) {
   return (
     <form className="composer" onSubmit={onSubmit}>
-      <div className="composer-box">
+      <div className={value.trim() ? "composer-box filled" : "composer-box"}>
         <textarea
           id="instruction"
           className="composer-input"
