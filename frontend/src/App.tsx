@@ -594,27 +594,32 @@ export function App() {
                 onChange={setInstruction}
                 onSubmit={onIterate}
               />
-              {viewing && (
-                <p className="version-tools desktop-only-tools">
-                  {viewing.share_token && (
-                    <button
-                      type="button"
-                      className="text-btn"
-                      onClick={() => onCopyShare(viewing.share_token || "")}
-                    >
-                      {copiedToken === viewing.share_token ? "已复制分享链接" : "复制分享链接"}
-                    </button>
-                  )}
-                  <a className="text-btn" href={downloadUrl(current.id, viewing.id)}>
-                    下载这一版
-                  </a>
-                </p>
-              )}
             </div>
           </section>
           <section className="preview desktop-preview" aria-label="页面预览">
-            {viewing && <Frame projectId={current.id} version={viewing} />}
-            {!viewing && (
+            {viewing ? (
+              <>
+                <div className="preview-bar desktop-only-tools">
+                  <p className="version-tools preview-bar-tools">
+                    {viewing.share_token && (
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => onCopyShare(viewing.share_token || "")}
+                      >
+                        {copiedToken === viewing.share_token ? "已复制分享链接" : "复制分享链接"}
+                      </button>
+                    )}
+                    <a className="text-btn" href={downloadUrl(current.id, viewing.id)}>
+                      下载这一版
+                    </a>
+                  </p>
+                </div>
+                <div className="preview-stage">
+                  <Frame projectId={current.id} version={viewing} />
+                </div>
+              </>
+            ) : (
               <div className="empty-preview">
                 <p>页面会出现在这里。</p>
               </div>
