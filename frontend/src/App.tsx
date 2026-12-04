@@ -51,6 +51,19 @@ const STATUS: Record<string, string> = {
 const OPEN_KEY = "yiye_open_project";
 const NARROW_QUERY = "(max-width: 960px)";
 
+function formatRelativeTime(value: string): string {
+  const stamp = Date.parse(value);
+  if (!Number.isFinite(stamp)) return "";
+  const minutes = Math.max(0, Math.floor((Date.now() - stamp) / 60000));
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return minutes + " 分钟前";
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours + " 小时前";
+  const days = Math.floor(hours / 24);
+  if (days < 30) return days + " 天前";
+  return new Date(stamp).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
+}
+
 function focusVersion(project: Project): string | null {
   return project.active_version_id || project.versions[project.versions.length - 1]?.id || null;
 }
@@ -562,8 +575,13 @@ export function App() {
                         <div className="project">
                           <button type="button" className="project-open" onClick={() => openProject(item.id)}>
                             <span className="project-title">{item.title}</span>
-                            <span className={"project-status status-" + item.status}>
-                              {STATUS[item.status] || item.status}
+                            <span className="project-meta">
+                              <span className={"project-status status-" + item.status}>
+                                {STATUS[item.status] || item.status}
+                              </span>
+                              {item.updated_at ? (
+                                <span className="project-time">{formatRelativeTime(item.updated_at)}</span>
+                              ) : null}
                             </span>
                           </button>
                           <ProjectMenu
@@ -579,7 +597,7 @@ export function App() {
                   ))}
                 </ul>
               )}
-              {!projects.length && <p className="muted">还没有页面。</p>}
+              {!projects.length && <p className="muted">还没有最近项目。</p>}
             </section>
           </div>
           <p className="footnote">页面保存在这台浏览器对应的工作区里，刷新之后还在。</p>
