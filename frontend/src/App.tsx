@@ -163,7 +163,8 @@ export function App() {
     const node = document.getElementById("thread-version-" + viewingId);
     if (!node) return;
     const frame = window.requestAnimationFrame(() => {
-      node.scrollIntoView({ behavior: "smooth", block: "center" });
+      // nearest keeps sibling race cards in view on the narrow desktop chat column
+      node.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [current?.id, viewingId, busy]);
@@ -353,6 +354,7 @@ export function App() {
       void refreshList();
       const done = await generateProject(created.id);
       if (seq !== navSeq.current) return;
+      scrollToEndAfterBusy.current = true;
       showProject(done, { openPreview: false });
       await refreshList();
     } catch (err) {
@@ -493,9 +495,6 @@ export function App() {
 
   const viewing = current?.versions.find((item) => item.id === viewingId) || null;
   const thread = current ? threadOf(current) : [];
-  const latestStepsId = [...thread]
-    .reverse()
-    .find((item) => item.kind === "message" && item.message.kind === "steps")?.id;
   const modeLabel = !config
     ? error
       ? "未连接"
@@ -766,7 +765,7 @@ export function App() {
                       {item.kind === "message" ? (
                         <MessageView
                           message={item.message}
-                          openThink={item.message.kind === "steps" && item.id === latestStepsId}
+                          openThink={false}
                         />
                       ) : (
                         <VersionCard
