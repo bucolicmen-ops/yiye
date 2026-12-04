@@ -137,6 +137,7 @@ export function App() {
   const [bootViewing] = useState(() => !!(projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY)));
   const chatEndRef = useRef<HTMLDivElement>(null);
   const scrollToEndAfterBusy = useRef(false);
+  const navSeq = useRef(0);
 
   useEffect(() => {
     const media = window.matchMedia(NARROW_QUERY);
@@ -182,6 +183,7 @@ export function App() {
   }
 
   function showDashboard() {
+    navSeq.current += 1;
     setOpening(false);
     setCurrent(null);
     setViewingId(null);
@@ -242,43 +244,83 @@ export function App() {
 
   async function openProject(id: string) {
     if (opening || busy) return;
+    const seq = ++navSeq.current;
     setError(null);
     setOpening(true);
+    setCurrent(null);
+    setViewingId(null);
+    setPreviewOpen(false);
     sessionStorage.setItem(OPEN_KEY, id);
     writeProjectUrl(id, null);
     try {
-      showProject(await getProject(id), { openPreview: false });
+      const opened = await getProject(id);
+      if (seq !== navSeq.current) return;
+      showProject(opened, { openPreview: false });
     } catch (err) {
+      if (seq !== navSeq.current) return;
       setOpening(false);
       sessionStorage.removeItem(OPEN_KEY);
       writeProjectUrl(null, null);
       setError(err instanceof Error ? err.message : "这一页没有打开");
       return;
     }
+    if (seq !== navSeq.current) return;
     setOpening(false);
   }
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
+    event.stopPropagation();
     const text = prompt.trim();
     if (!text || busy || opening) return;
+    const seq = ++navSeq.current;
+    const now = new Date().toISOString();
+    // Drop any stale console identity before entering a brand-new project.
+    sessionStorage.removeItem(OPEN_KEY);
+    writeProjectUrl(null, null);
+    setPreviewOpen(false);
+    setViewingId(null);
+    setInstruction("");
+    setError(null);
+    setPrompt("");
+    setOpening(false);
     setBusy(true);
     setBusyLabel("正在写这一页，通常要一会儿。");
-    setError(null);
-    setOpening(true);
-    setPrompt("");
+    setCurrent({
+      id: "pending-create",
+      title: text.length > 20 ? text.slice(0, 20) + "…" : text,
+      prompt: text,
+      status: "draft",
+      active_version_id: null,
+      error: null,
+      created_at: now,
+      updated_at: now,
+      messages: [
+        {
+          id: "local-user-pending",
+          role: "user",
+          author: "user",
+          kind: "text",
+          content: text,
+          payload: null,
+          created_at: now,
+        },
+      ],
+      versions: [],
+    });
     let createdId = "";
     try {
       const created = await createProject(text);
+      if (seq !== navSeq.current) return;
       createdId = created.id;
-      setOpening(false);
       showProject(created, { openPreview: false });
       void refreshList();
       const done = await generateProject(created.id);
+      if (seq !== navSeq.current) return;
       showProject(done, { openPreview: false });
       await refreshList();
     } catch (err) {
-      setOpening(false);
+      if (seq !== navSeq.current) return;
       setError(err instanceof Error ? err.message : "生成失败");
       try {
         if (createdId) showProject(await getProject(createdId), { openPreview: false });
@@ -288,8 +330,10 @@ export function App() {
         if (!createdId) showDashboard();
       }
     } finally {
-      setBusy(false);
-      setBusyLabel("");
+      if (seq === navSeq.current) {
+        setBusy(false);
+        setBusyLabel("");
+      }
     }
   }
 
@@ -497,7 +541,15 @@ export function App() {
             </p>
           )}
           <div className="dash-wrap">
-            <form className="hero" method="get" action="." onSubmit={onCreate}>
+            <form
+              className="hero"
+              onSubmit={onCreate}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.target as HTMLElement).tagName !== "TEXTAREA") {
+                  event.preventDefault();
+                }
+              }}
+            >
               <h1>工作台</h1>
               <p>写一句话，先并行写出两个版本并打分择优。之后每改一次，对话里再多一个版本。</p>
               <p className="hint">写给谁、要完成什么、有什么偏好，一句话就够。</p>
