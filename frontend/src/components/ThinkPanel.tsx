@@ -1,10 +1,87 @@
 import { useEffect, useRef, useState } from "react";
 
+type ThinkStep = {
+  name: string;
+  detail: string;
+  ok?: boolean;
+  kind?: string;
+  extras?: string[];
+};
+
+function ActionIcon({ kind }: { kind?: string }) {
+  const type = kind || "file";
+  if (type === "terminal") {
+    return (
+      <svg className="think-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          fill="currentColor"
+          d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5zm4.2 3.3 1.4-1.4L12.2 10.5 8.6 14.1 7.2 12.7l2.2-2.2-2.2-2.2zM12 15h5v2h-5v-2z"
+        />
+      </svg>
+    );
+  }
+  if (type === "check" || type === "score") {
+    return (
+      <svg className="think-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          fill="currentColor"
+          d="M9.5 16.2 5.8 12.5l1.4-1.4 2.3 2.3 5.3-5.3 1.4 1.4-6.7 6.7zM4 4h16v2H4V4zm0 14h16v2H4v-2z"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg className="think-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M6 2h7l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V8h4.5L13 3.5zM8 12h8v2H8v-2zm0 4h8v2H8v-2z"
+      />
+    </svg>
+  );
+}
+
+function StepAction({ step }: { step: ThinkStep }) {
+  const [open, setOpen] = useState(false);
+  const extras = step.extras || [];
+  const more = extras.length;
+  return (
+    <div className="think-action-stack">
+      <div className="think-action">
+        <ActionIcon kind={step.kind} />
+        <strong>{step.name}</strong>
+        {more > 0 && (
+          <button
+            type="button"
+            className="think-more"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? "收起" : `显示 ${more} 个更多`}
+            <span className={open ? "think-more-caret open" : "think-more-caret"} aria-hidden="true">
+              ▾
+            </span>
+          </button>
+        )}
+      </div>
+      {open && more > 0 && (
+        <ul className="think-extras">
+          {extras.map((item) => (
+            <li key={item}>
+              <ActionIcon kind={step.kind} />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function ThinkPanel({
   steps,
   live = false,
 }: {
-  steps: Array<{ name: string; detail: string; ok?: boolean }>;
+  steps: ThinkStep[];
   live?: boolean;
 }) {
   const [open, setOpen] = useState(live);
@@ -25,7 +102,7 @@ export function ThinkPanel({
     if (!live || visible >= steps.length) return;
     const timer = window.setTimeout(() => {
       setVisible((count) => Math.min(count + 1, steps.length));
-    }, 900);
+    }, 700);
     return () => window.clearTimeout(timer);
   }, [live, visible, steps.length]);
 
@@ -86,9 +163,7 @@ export function ThinkPanel({
               </div>
               <div className="think-copy">
                 <p className="think-note">{step.detail}</p>
-                <div className="think-action">
-                  <strong>{step.name}</strong>
-                </div>
+                <StepAction step={step} />
               </div>
             </div>
           ))}

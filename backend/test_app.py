@@ -184,10 +184,11 @@ class AppTests(unittest.TestCase):
         self.assertIn("看板", made["label"])
         self.assertTrue(made["share_token"])
         steps = [item for item in body["messages"] if item["kind"] == "steps"]
-        self.assertEqual(
-            [step["name"] for step in steps[-1]["payload"]["steps"]],
-            ["写页面", "检查能否点击", "检查会不会保存", "打分"],
-        )
+        names = [step["name"] for step in steps[-1]["payload"]["steps"]]
+        self.assertGreaterEqual(len(names), 6)
+        self.assertIn("拆成两路方案", names)
+        self.assertIn("打分择优", names)
+        self.assertIn("检查能否点击", names)
         self.assertTrue(any("两个版本" in item["content"] for item in body["messages"]))
 
         chosen = made["id"]
@@ -254,7 +255,10 @@ class AppTests(unittest.TestCase):
         self.assertIn("蓝", active_row["label"])
         self.assertTrue(active_row["share_token"])
         edited = [item for item in changed.json()["messages"] if item["kind"] == "steps"]
-        self.assertIn("改页面", [step["name"] for step in edited[-1]["payload"]["steps"]])
+        names = [step["name"] for step in edited[-1]["payload"]["steps"]]
+        self.assertGreaterEqual(len(names), 6)
+        self.assertIn("更新样式令牌", names)
+        self.assertIn("检查能否点击", names)
         self.assertNotEqual(edited[-1]["content"], "已按修改意见生成新版本。")
         self.assertIn("蓝", edited[-1]["content"])
         self.assertIn("预览", edited[-1]["content"])

@@ -47,6 +47,8 @@ export function MessageView({ message }: { message: Message }) {
             name: step.name,
             detail: step.detail,
             ok: step.ok,
+            kind: step.kind,
+            extras: step.extras,
           }))}
         />
         <p className="agent-summary">{message.content}</p>
@@ -78,15 +80,82 @@ export function PendingSteps({ label }: { label: string }) {
   const steps =
     label.indexOf("修改") >= 0
       ? [
-          { name: "改页面", detail: "我先按你的修改意见改这一版页面。" },
-          { name: "检查能否点击", detail: "改完后核对页面还能点、能输入。" },
-          { name: "检查会不会保存", detail: "再确认刷新之后数据还在。" },
+          {
+            name: "对照修改意见",
+            detail: "我先按你的修改意见拆任务，定位要动的区块和样式。",
+            kind: "terminal",
+          },
+          {
+            name: "定位相关区块",
+            detail: "正在找出标题、控件和写死样式，避免误伤未点名的部分。",
+            kind: "terminal",
+          },
+          {
+            name: "更新页面结构",
+            detail: "按意见调整结构与文案，并保持原有布局节奏。",
+            kind: "file",
+            extras: ["校对文案", "校对层级"],
+          },
+          {
+            name: "更新样式细节",
+            detail: "同步颜色、间距与状态样式，让整页观感一致。",
+            kind: "file",
+            extras: ["状态色", "间距", "控件反馈"],
+          },
+          {
+            name: "写出完整页面",
+            detail: "把改动收成单文件 HTML，CSS/JS 仍内联。",
+            kind: "file",
+          },
+          {
+            name: "检查能否点击",
+            detail: "改完后核对页面还能点、能输入。",
+            kind: "check",
+          },
+          {
+            name: "检查会不会保存",
+            detail: "再确认刷新之后数据还在。",
+            kind: "check",
+          },
         ]
       : [
-          { name: "写页面", detail: "我先按需求写出一个能单独打开的页面。" },
-          { name: "检查能否点击", detail: "接着核对页面里有没有可点、可输入的控件。" },
-          { name: "检查会不会保存", detail: "再确认数据会写进 localStorage。" },
-          { name: "打分", detail: "最后用同一套规则给这一版打分。" },
+          {
+            name: "拆成两路方案",
+            detail: "我会并行写视觉优先和交互优先两个版本，再用同一套规则打分择优。",
+            kind: "terminal",
+          },
+          {
+            name: "写视觉优先版",
+            detail: "这一路偏重版式、色彩与层次，先把页面骨架和主视觉搭起来。",
+            kind: "file",
+            extras: ["样式令牌", "首屏层次", "组件质感"],
+          },
+          {
+            name: "写交互优先版",
+            detail: "这一路偏重可点控件与操作路径，保证输入、点击和状态反馈清楚。",
+            kind: "file",
+            extras: ["表单控件", "状态反馈", "操作路径"],
+          },
+          {
+            name: "收束完整 HTML",
+            detail: "两路都收成可单独打开的单文件页面。",
+            kind: "file",
+          },
+          {
+            name: "检查能否点击",
+            detail: "接着核对页面里有没有可点、可输入的控件。",
+            kind: "check",
+          },
+          {
+            name: "检查会不会保存",
+            detail: "再确认数据会写进 localStorage。",
+            kind: "check",
+          },
+          {
+            name: "打分择优",
+            detail: "最后用同一套规则给两版打分并选用更好的一版。",
+            kind: "score",
+          },
         ];
   return (
     <article className="agent pending">

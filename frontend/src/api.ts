@@ -29,6 +29,8 @@ export type StepItem = {
   name: string;
   detail: string;
   ok: boolean;
+  kind?: string;
+  extras?: string[];
 };
 
 export type StepsPayload = {
