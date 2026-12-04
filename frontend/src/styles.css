@@ -56,48 +56,27 @@ button.brand { border: 0; background: transparent; padding: 0; text-align: left;
 }
 
 .brand { display: flex; gap: 10px; align-items: center; }
-.top.preview-top {
-  position: relative;
-  justify-content: space-between;
-  gap: 8px;
-}
-.preview-back {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  flex: none;
-  z-index: 1;
-}
 .back-chevron {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: var(--surface-muted);
+  width: 36px;
+  height: 36px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.92);
   font-size: 22px;
   line-height: 1;
   color: var(--ink);
   flex: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
 }
-.preview-title {
+.preview-back-float {
   position: absolute;
-  left: 48px;
-  right: 48px;
-  margin: 0;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-.preview-top-spacer {
-  width: 32px;
-  height: 32px;
-  flex: none;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  z-index: 5;
+  border: 0;
+  background: transparent;
+  padding: 0;
 }
 .brand p { margin: 0; color: var(--muted); font-size: 12px; }
 .brand strong { display: block; letter-spacing: -0.03em; }
@@ -938,26 +917,30 @@ button.think-header:disabled {
 }
 
 .preview-page {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 0 8px 8px;
-  overflow-x: hidden;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
 }
 .preview-page-stage {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  border-radius: 12px;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 .preview-page-stage iframe,
 .mobile-previewing .preview iframe {
   width: 100%;
   max-width: 100%;
+  border-radius: 0;
 }
 
 @media (max-width: 960px) {
@@ -970,6 +953,10 @@ button.think-header:disabled {
   }
   .shell.mobile-previewing {
     overflow: hidden;
+  }
+  .shell.mobile-previewing .preview-page {
+    height: 100vh;
+    height: 100dvh;
   }
   .workspace.chat-only {
     flex-direction: column;

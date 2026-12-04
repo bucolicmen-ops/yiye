@@ -406,32 +406,20 @@ export function App() {
         .join(" ")}
       aria-busy={!ready || opening}
     >
-      <header className={mobilePreview ? "top preview-top" : "top"}>
-        {mobilePreview && viewing ? (
-          <>
-            <button type="button" className="preview-back" onClick={closeMobilePreview} aria-label="返回对话">
-              <span className="back-chevron" aria-hidden="true">
-                ‹
-              </span>
-            </button>
-            <h1 className="preview-title">{viewing.label}</h1>
-            <span className="preview-top-spacer" aria-hidden="true" />
-          </>
-        ) : (
-          <>
-            <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
-              <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
-                页
-              </GlyphBadge>
-              <div>
-                <strong>一页</strong>
-                <p>工作台</p>
-              </div>
-            </button>
-            <span className={config?.llm_configured ? "pill on" : "pill"}>{modeLabel}</span>
-          </>
-        )}
-      </header>
+      {!mobilePreview && (
+        <header className="top">
+          <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
+            <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
+              页
+            </GlyphBadge>
+            <div>
+              <strong>一页</strong>
+              <p>工作台</p>
+            </div>
+          </button>
+          <span className={config?.llm_configured ? "pill on" : "pill"}>{modeLabel}</span>
+        </header>
+      )}
       {showOpenLoading && (
         <main className="workspace chat-only" aria-busy="true">
           <section className="chat" aria-label="对话">
@@ -627,6 +615,16 @@ export function App() {
       )}
       {ready && current && !opening && mobilePreview && viewing && (
         <main className="preview-page" aria-busy={busy} aria-label="页面预览">
+          <button
+            type="button"
+            className="preview-back-float"
+            onClick={closeMobilePreview}
+            aria-label="返回对话"
+          >
+            <span className="back-chevron" aria-hidden="true">
+              ‹
+            </span>
+          </button>
           <section className="preview preview-page-stage">
             <Frame projectId={current.id} version={viewing} />
           </section>
