@@ -95,10 +95,22 @@ function writeBag(key: string, values: Record<string, string>) {
 
 const MOBILE_GUARD = `
 <style id="yiye-preview-mobile">
-html, body {
+html {
   width: 100% !important;
   max-width: 100% !important;
   overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+body {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  min-height: 100% !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: visible !important;
   box-sizing: border-box;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -114,20 +126,67 @@ pre, code {
 table {
   max-width: 100%;
 }
-@media (max-width: 640px) {
-  html, body { overflow-x: hidden !important; }
-  body { min-width: 0 !important; }
-}
-</style>`;
+</style>
+<script>
+(function () {
+  var SCOPE = "__SCOPE__";
+  function reportHeight() {
+    try {
+      var doc = document.documentElement;
+      var body = document.body;
+      var height = Math.max(
+        doc ? doc.scrollHeight : 0,
+        doc ? doc.offsetHeight : 0,
+        body ? body.scrollHeight : 0,
+        body ? body.offsetHeight : 0
+      );
+      parent.postMessage({ type: "yiye-preview-height", scope: SCOPE, height: height }, "*");
+    } catch (err) {}
+  }
+  function unlockScroll() {
+    try {
+      document.documentElement.style.setProperty("overflow-y", "auto", "important");
+      document.documentElement.style.setProperty("overflow-x", "hidden", "important");
+      document.documentElement.style.setProperty("height", "auto", "important");
+      if (document.body) {
+        document.body.style.setProperty("overflow-x", "hidden", "important");
+        document.body.style.setProperty("overflow-y", "visible", "important");
+        document.body.style.setProperty("height", "auto", "important");
+        document.body.style.setProperty("min-height", "100%", "important");
+      }
+    } catch (err) {}
+  }
+  function tick() {
+    unlockScroll();
+    reportHeight();
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", tick);
+  } else {
+    tick();
+  }
+  window.addEventListener("load", tick);
+  window.addEventListener("resize", reportHeight);
+  setTimeout(tick, 50);
+  setTimeout(tick, 300);
+  setTimeout(tick, 1000);
+  try {
+    if (window.ResizeObserver && document.body) {
+      new ResizeObserver(reportHeight).observe(document.body);
+    }
+  } catch (err) {}
+})();
+</script>`;
 
 function injectPreview(html: string, scope: string): string {
   const shim = "<script>" + SHIM.split("__SCOPE__").join(scope) + "</script>";
+  const mobileGuard = MOBILE_GUARD.split("__SCOPE__").join(scope);
   const csp = '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '" />';
   const viewport =
     '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />';
   let page = html.replace(/<meta[^>]*name=["']viewport["'][^>]*>/gi, "");
   const lower = page.toLowerCase();
-  const headInject = csp + viewport + MOBILE_GUARD + shim;
+  const headInject = csp + viewport + mobileGuard + shim;
   const headAt = lower.indexOf("<head");
   if (headAt >= 0) {
     const close = page.indexOf(">", headAt);
@@ -149,12 +208,14 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
   const scope = bagKey(projectId, version.id);
   const [srcdoc, setSrcdoc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [frameHeight, setFrameHeight] = useState<number | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     setSrcdoc(null);
     setError(null);
+    setFrameHeight(null);
     (async () => {
       try {
         const response = await fetch(previewUrl(projectId, version.id), { credentials: "include" });
@@ -179,8 +240,13 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
         scope?: string;
         key?: string | null;
         value?: string | null;
+        height?: number;
       };
       if (!data || data.scope !== scope) return;
+      if (data.type === "yiye-preview-height" && typeof data.height === "number" && data.height > 0) {
+        setFrameHeight(Math.ceil(data.height));
+        return;
+      }
       if (data.type === "yiye-storage-ready") {
         iframeRef.current?.contentWindow?.postMessage(
           { type: "yiye-storage-init", scope, values: readBag(scope) },
@@ -228,6 +294,8 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
       title={"预览 " + version.label}
       sandbox="allow-scripts allow-forms"
       srcDoc={srcdoc}
+      className={frameHeight ? "preview-frame sized" : "preview-frame"}
+      style={frameHeight ? { height: frameHeight + "px" } : undefined}
     />
   );
 }
