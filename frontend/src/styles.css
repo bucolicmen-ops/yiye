@@ -153,6 +153,13 @@ button.brand { border: 0; background: transparent; padding: 0; text-align: left;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .project:hover {
+    background: var(--surface);
+    border-color: var(--send-muted);
+  }
 }
 .project-open {
   border: 0;
