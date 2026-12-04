@@ -162,6 +162,48 @@ class AppTests(unittest.TestCase):
         again = self.client.post("/api/workspace")
         self.assertEqual(again.json()["workspace_id"], self.workspace_id)
 
+    def test_bootstrap_returns_config_projects_and_optional_project(self):
+        created = self.client.post("/api/projects", json={"prompt": "我要一个项目看板启动"})
+        self.assertEqual(created.status_code, 200)
+        project_id = created.json()["id"]
+        generated = self.client.post("/api/projects/%s/generate" % project_id)
+        self.assertEqual(generated.status_code, 200)
+        version_id = generated.json()["active_version_id"]
+
+        cold = TestClient(app_module.app)
+        opened = cold.post("/api/bootstrap", json={"project_id": project_id})
+        self.assertEqual(opened.status_code, 200)
+        payload = opened.json()
+        self.assertIn("workspace_id", payload)
+        self.assertIn("config", payload)
+        self.assertIn("llm_configured", payload["config"])
+        self.assertEqual(payload["projects"], [])
+        self.assertIsNone(payload["project"])
+
+        warm = self.client.post("/api/bootstrap", json={"project_id": project_id})
+        self.assertEqual(warm.status_code, 200)
+        data = warm.json()
+        self.assertEqual(data["workspace_id"], self.workspace_id)
+        self.assertTrue(any(item["id"] == project_id for item in data["projects"]))
+        self.assertIsNotNone(data["project"])
+        self.assertEqual(data["project"]["id"], project_id)
+        self.assertEqual(data["project"]["active_version_id"], version_id)
+
+        assets_dir = app_module.DIST / "assets"
+        assets_dir.mkdir(parents=True, exist_ok=True)
+        asset_path = assets_dir / "boot-cache-check.js"
+        asset_path.write_text("window.__yiye=1", encoding="utf-8")
+        try:
+            asset = self.client.get("/assets/boot-cache-check.js")
+            self.assertEqual(asset.status_code, 200)
+            self.assertEqual(asset.headers.get("cache-control"), "public, max-age=31536000, immutable")
+            index = self.client.get("/")
+            self.assertEqual(index.status_code, 200)
+            self.assertEqual(index.headers.get("cache-control"), "no-cache")
+        finally:
+            if asset_path.exists():
+                asset_path.unlink()
+
     def test_generate_persists_and_stays_inside_the_workspace(self):
         created = self.client.post(
             "/api/projects",

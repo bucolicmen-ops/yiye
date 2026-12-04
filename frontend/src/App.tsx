@@ -5,12 +5,11 @@ import {
   Project,
   ProjectSummary,
   Version,
+  bootstrap,
   createProject,
   deleteProject,
   downloadUrl,
-  ensureWorkspace,
   generateProject,
-  getConfig,
   getProject,
   iterateProject,
   listProjects,
@@ -202,30 +201,25 @@ export function App() {
     let alive = true;
     (async () => {
       try {
-        await ensureWorkspace();
-        const [nextConfig, nextProjects] = await Promise.all([getConfig(), listProjects()]);
-        if (!alive) return;
-        setConfig(nextConfig);
-        setProjects(nextProjects);
         const saved = projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY);
         const savedVersion = versionIdFromUrl();
-        if (saved) {
-          try {
-            const opened = await getProject(saved);
-            if (!alive) return;
-            const previewId =
-              savedVersion && opened.versions.some((item) => item.id === savedVersion)
-                ? savedVersion
-                : focusVersion(opened);
-            showProject(opened, {
-              previewVersionId: previewId,
-              openPreview: !!savedVersion && window.matchMedia(NARROW_QUERY).matches,
-            });
-          } catch {
-            if (!alive) return;
-            sessionStorage.removeItem(OPEN_KEY);
-            writeProjectUrl(null, null);
-          }
+        const boot = await bootstrap(saved);
+        if (!alive) return;
+        setConfig(boot.config);
+        setProjects(boot.projects);
+        if (saved && boot.project) {
+          const opened = boot.project;
+          const previewId =
+            savedVersion && opened.versions.some((item) => item.id === savedVersion)
+              ? savedVersion
+              : focusVersion(opened);
+          showProject(opened, {
+            previewVersionId: previewId,
+            openPreview: !!savedVersion && window.matchMedia(NARROW_QUERY).matches,
+          });
+        } else if (saved) {
+          sessionStorage.removeItem(OPEN_KEY);
+          writeProjectUrl(null, null);
         }
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : "页面没有打开");

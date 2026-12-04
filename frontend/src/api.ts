@@ -69,6 +69,13 @@ export type Config = {
   provider: string;
 };
 
+export type Bootstrap = {
+  workspace_id: string;
+  config: Config;
+  projects: ProjectSummary[];
+  project: Project | null;
+};
+
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
@@ -99,6 +106,17 @@ async function request<T>(path: string, init?: RequestInit, retry = true): Promi
 export async function ensureWorkspace(): Promise<void> {
   const response = await fetch("/api/workspace", { method: "POST", credentials: "same-origin" });
   if (!response.ok) throw new Error(await readError(response));
+}
+
+export function bootstrap(projectId?: string | null): Promise<Bootstrap> {
+  return request<Bootstrap>(
+    "/api/bootstrap",
+    {
+      method: "POST",
+      body: JSON.stringify({ project_id: projectId || null }),
+    },
+    false,
+  );
 }
 
 export function getConfig(): Promise<Config> {

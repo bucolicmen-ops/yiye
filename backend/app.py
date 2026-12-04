@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 import asyncio
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
@@ -83,6 +83,10 @@ class TitleBody(BaseModel):
     title: str
 
 
+class BootstrapBody(BaseModel):
+    project_id: Optional[str] = None
+
+
 def _cookie_kwargs() -> dict:
     return {
         "httponly": True,
@@ -101,6 +105,64 @@ def _workspace(request: Request):
     if row is None:
         raise HTTPException(401, "工作区已失效，请刷新")
     return row
+
+
+def _ensure_workspace_id(request: Request, response: Response) -> str:
+    token = request.cookies.get(COOKIE)
+    if token:
+        row = db.workspace_by_hash(db.hash_token(token))
+        if row is not None:
+            return row["id"]
+    token = secrets.token_urlsafe(32)
+    workspace_id = db.create_workspace(db.hash_token(token))
+    response.set_cookie(COOKIE, token, **_cookie_kwargs())
+    return workspace_id
+
+
+def _config_out() -> dict:
+    ready = llm.configured()
+    return {
+        "llm_configured": ready,
+        "model": llm.model_name() if ready else None,
+        "provider": "openai-compatible" if ready else "mock",
+    }
+
+
+def _project_summary(row) -> dict:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "prompt": row["prompt"],
+        "status": row["status"],
+        "active_version_id": row["active_version_id"],
+        "error": row["error"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def _list_project_summaries(workspace_id: str) -> list:
+    rows = []
+    for row in db.list_projects(workspace_id):
+        was_generating = row["status"] == "generating"
+        _recover_stale(row)
+        if was_generating:
+            fresh = db.get_project(workspace_id, row["id"])
+            if fresh is None:
+                continue
+            row = fresh
+        rows.append(_project_summary(row))
+    return rows
+
+
+def _asset_headers(path: Path) -> dict:
+    if path.parent.name == "assets":
+        return {"Cache-Control": "public, max-age=31536000, immutable"}
+    if path.name == "index.html":
+        return {"Cache-Control": "no-cache"}
+    suffix = path.suffix.lower()
+    if suffix in {".js", ".css", ".woff2", ".png", ".svg", ".ico", ".webp"}:
+        return {"Cache-Control": "public, max-age=31536000, immutable"}
+    return {"Cache-Control": "no-cache"}
 
 
 def _title(prompt: str) -> str:
@@ -752,48 +814,45 @@ def health() -> dict:
 
 @app.get("/api/system/config")
 def system_config() -> dict:
-    ready = llm.configured()
-    return {
-        "llm_configured": ready,
-        "model": llm.model_name() if ready else None,
-        "provider": "openai-compatible" if ready else "mock",
-    }
+    return _config_out()
 
 
 @app.post("/api/workspace")
-def open_workspace(request: Request, response: Response) -> dict:
-    token = request.cookies.get(COOKIE)
-    if token:
-        row = db.workspace_by_hash(db.hash_token(token))
-        if row is not None:
-            _refresh_workspace(row["id"])
-            return {"workspace_id": row["id"]}
-    token = secrets.token_urlsafe(32)
-    workspace_id = db.create_workspace(db.hash_token(token))
-    response.set_cookie(COOKIE, token, **_cookie_kwargs())
-    _refresh_workspace(workspace_id)
+def open_workspace(
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+) -> dict:
+    workspace_id = _ensure_workspace_id(request, response)
+    background.add_task(_refresh_workspace, workspace_id)
     return {"workspace_id": workspace_id}
+
+
+@app.post("/api/bootstrap")
+def bootstrap(
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    body: Optional[BootstrapBody] = None,
+) -> dict:
+    workspace_id = _ensure_workspace_id(request, response)
+    background.add_task(_refresh_workspace, workspace_id)
+    project = None
+    project_id = (body.project_id if body else None) or None
+    if project_id and db.get_project(workspace_id, project_id) is not None:
+        project = _detail(workspace_id, project_id)
+    return {
+        "workspace_id": workspace_id,
+        "config": _config_out(),
+        "projects": _list_project_summaries(workspace_id),
+        "project": project,
+    }
 
 
 @app.get("/api/projects")
 def projects(request: Request) -> dict:
     workspace = _workspace(request)
-    rows = []
-    for row in db.list_projects(workspace["id"]):
-        _recover_stale(row)
-        fresh = db.get_project(workspace["id"], row["id"])
-        rows.append(
-            {
-                "id": fresh["id"],
-                "title": fresh["title"],
-                "prompt": fresh["prompt"],
-                "status": fresh["status"],
-                "active_version_id": fresh["active_version_id"],
-                "error": fresh["error"],
-                "updated_at": fresh["updated_at"],
-            }
-        )
-    return {"projects": rows}
+    return {"projects": _list_project_summaries(workspace["id"])}
 
 
 @app.post("/api/projects")
@@ -1040,5 +1099,5 @@ def spa(full_path: str):
         candidate = (DIST / full_path).resolve()
         inside = candidate == root or root in candidate.parents
         if inside and candidate.is_file():
-            return FileResponse(candidate)
-    return FileResponse(index)
+            return FileResponse(candidate, headers=_asset_headers(candidate))
+    return FileResponse(index, headers=_asset_headers(index))
