@@ -518,7 +518,7 @@ export function App() {
               </div>
             </form>
             <section className="dash-list">
-              <h2>页面</h2>
+              <h2>最近</h2>
               {!!projects.length && (
                 <ul>
                   {projects.map((item) => (
