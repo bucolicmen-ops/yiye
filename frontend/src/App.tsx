@@ -111,6 +111,7 @@ export function App() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [ready, setReady] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [bootViewing] = useState(() => !!(projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY)));
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -153,6 +154,7 @@ export function App() {
   }
 
   function showDashboard() {
+    setOpening(false);
     setCurrent(null);
     setViewingId(null);
     setPreviewOpen(false);
@@ -216,12 +218,21 @@ export function App() {
   }
 
   async function openProject(id: string) {
+    if (opening || busy) return;
     setError(null);
+    setOpening(true);
+    sessionStorage.setItem(OPEN_KEY, id);
+    writeProjectUrl(id, null);
     try {
       showProject(await getProject(id), { openPreview: false });
     } catch (err) {
+      setOpening(false);
+      sessionStorage.removeItem(OPEN_KEY);
+      writeProjectUrl(null, null);
       setError(err instanceof Error ? err.message : "这一页没有打开");
+      return;
     }
+    setOpening(false);
   }
 
   async function onCreate(event: FormEvent) {
@@ -367,7 +378,8 @@ export function App() {
   const viewing = current?.versions.find((item) => item.id === viewingId) || null;
   const thread = current ? threadOf(current) : [];
   const modeLabel = config?.llm_configured ? config.model || "已配置模型" : "示例模式";
-  const shellViewing = !!current || (!ready && bootViewing);
+  const showOpenLoading = opening || (!ready && bootViewing);
+  const shellViewing = !!current || showOpenLoading;
   const mobilePreview = narrow && previewOpen && !!current && !!viewing;
 
   return (
@@ -379,7 +391,7 @@ export function App() {
       ]
         .filter(Boolean)
         .join(" ")}
-      aria-busy={!ready}
+      aria-busy={!ready || opening}
     >
       <header className={mobilePreview ? "top preview-top" : "top"}>
         {mobilePreview && viewing ? (
@@ -407,7 +419,7 @@ export function App() {
           </>
         )}
       </header>
-      {!ready && bootViewing && (
+      {showOpenLoading && (
         <main className="workspace chat-only" aria-busy="true">
           <section className="chat" aria-label="对话">
             <div className="chat-scroll">
@@ -427,7 +439,7 @@ export function App() {
           </section>
         </main>
       )}
-      {ready && !current && (
+      {ready && !current && !opening && (
         <main className="dashboard" aria-busy={busy}>
           <p className="sr" aria-live="polite">
             {busy ? "正在生成，请稍等。" : error || ""}
@@ -529,7 +541,7 @@ export function App() {
           <p className="footnote">页面保存在这台浏览器对应的工作区里，刷新之后还在。</p>
         </main>
       )}
-      {ready && current && !mobilePreview && (
+      {ready && current && !opening && !mobilePreview && (
         <main className="workspace chat-only" aria-busy={busy}>
           <p className="sr" aria-live="polite">
             {busy ? "正在生成，请稍等。" : error || ""}
@@ -610,7 +622,7 @@ export function App() {
           </section>
         </main>
       )}
-      {ready && current && mobilePreview && viewing && (
+      {ready && current && !opening && mobilePreview && viewing && (
         <main className="preview-page" aria-busy={busy} aria-label="页面预览">
           <section className="preview preview-page-stage">
             <Frame projectId={current.id} version={viewing} />
