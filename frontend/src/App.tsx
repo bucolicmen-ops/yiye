@@ -499,9 +499,9 @@ export function App() {
                 </ul>
               )}
               {!projects.length && <p className="muted">还没有页面。</p>}
-              <p className="footnote">页面保存在这台浏览器对应的工作区里，刷新之后还在。</p>
             </section>
           </div>
+          <p className="footnote">页面保存在这台浏览器对应的工作区里，刷新之后还在。</p>
         </main>
       )}
       {ready && current && !mobilePreview && (
