@@ -1154,8 +1154,6 @@ button.think-header:disabled {
   .shell.mobile-previewing .preview-page-stage {
     flex: 1 1 auto;
     min-height: 0;
-    /* Keep content clear of the floating back control + notch. */
-    padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -1166,7 +1164,7 @@ button.think-header:disabled {
     min-height: 0;
   }
   .shell.mobile-previewing .preview-frame:not(.sized) {
-    min-height: calc(100% - env(safe-area-inset-top, 0px) - 52px);
+    min-height: 100%;
     height: auto;
   }
   .workspace.chat-only {
