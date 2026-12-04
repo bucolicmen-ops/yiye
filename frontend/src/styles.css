@@ -592,13 +592,15 @@ textarea {
 .version-card {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
   width: min(100%, 320px);
   text-align: left;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface-muted);
-  padding: 0;
+  padding: 12px 12px 12px 14px;
   overflow: hidden;
   color: var(--ink);
 }
@@ -608,22 +610,17 @@ textarea {
   border-color: var(--active);
   color: var(--active-ink);
 }
-.version-card-main {
-  position: relative;
-  display: block;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: inherit;
-  text-align: left;
+.version-card-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .version-card-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px 8px;
-  min-height: 56px;
   justify-content: center;
 }
 .version-card-body strong {
@@ -640,10 +637,8 @@ textarea {
   color: rgba(255, 255, 255, 0.82);
 }
 .version-card-action {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  flex: none;
+  align-self: center;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: max-content;
@@ -661,8 +656,6 @@ textarea {
   line-height: 32px;
   white-space: nowrap;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  opacity: 1;
-  pointer-events: none;
 }
 .version-card-action-icon {
   width: 14px;
@@ -683,7 +676,6 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 14px 12px;
 }
 .version-card-tool {
   display: inline-flex;
@@ -793,25 +785,6 @@ button.think-header:disabled {
   .version-card {
     width: 100%;
     max-width: none;
-  }
-  .version-card-main {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-right: 12px;
-  }
-  .version-card-body {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 12px 0 12px 14px;
-  }
-  .version-card-action {
-    position: static;
-    left: auto;
-    top: auto;
-    transform: none;
-    flex: none;
   }
   .hero h1 { font-size: 32px; }
   .dash-wrap { padding: 8px 16px 48px; }
