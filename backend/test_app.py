@@ -132,6 +132,8 @@ class AppTests(unittest.TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         self.assertNotEqual(second.json()["id"], first.json()["id"])
+        self.assertNotEqual(second.json()["title"], first.json()["title"])
+        self.assertTrue(second.json()["title"].startswith(first.json()["title"]))
         listed = self.client.get("/api/projects")
         ids = {item["id"] for item in listed.json()["projects"]}
         self.assertIn(first.json()["id"], ids)
