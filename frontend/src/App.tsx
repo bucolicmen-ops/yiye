@@ -581,7 +581,10 @@ export function App() {
       )}
       {ready && current && mobilePreview && viewing && (
         <main className="preview-page" aria-busy={busy} aria-label="页面预览">
-          <div className="preview-page-meta">
+          <section className="preview preview-page-stage">
+            <Frame projectId={current.id} version={viewing} />
+          </section>
+          <div className="preview-page-footer">
             <p className="version-tools">
               {viewing.share_token && (
                 <button
@@ -597,9 +600,6 @@ export function App() {
               </a>
             </p>
           </div>
-          <section className="preview preview-page-stage">
-            <Frame projectId={current.id} version={viewing} />
-          </section>
         </main>
       )}
     </div>
