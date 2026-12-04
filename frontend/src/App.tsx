@@ -482,7 +482,10 @@ export function App() {
                       ) : (
                         <div className="project">
                           <button type="button" className="project-open" onClick={() => openProject(item.id)}>
-                            <span>{item.title}</span>
+                            <span className="project-title">{item.title}</span>
+                            <span className={"project-status status-" + item.status}>
+                              {STATUS[item.status] || item.status}
+                            </span>
                           </button>
                           <ProjectMenu
                             open={menuId === item.id}
@@ -491,7 +494,6 @@ export function App() {
                             onRename={() => startRename(item)}
                             onDelete={() => void onDeleteProject(item.id)}
                           />
-                          <small>{STATUS[item.status] || item.status}</small>
                         </div>
                       )}
                     </li>
