@@ -727,7 +727,10 @@ async def iterate(project_id: str, body: InstructionBody, request: Request) -> d
     )
     db.set_active(project_id, version_id)
     db.ensure_share(project_id, version_id)
-    note = fallback or "已按修改意见生成新版本。"
+    if fallback and "失败" in fallback:
+        note = fallback
+    else:
+        note = await asyncio.to_thread(llm.summarize_revision, instruction, project["prompt"])
     _say(project_id, "user", instruction, author="user")
     _say(
         project_id,

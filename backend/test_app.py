@@ -255,6 +255,9 @@ class AppTests(unittest.TestCase):
         self.assertTrue(active_row["share_token"])
         edited = [item for item in changed.json()["messages"] if item["kind"] == "steps"]
         self.assertIn("改页面", [step["name"] for step in edited[-1]["payload"]["steps"]])
+        self.assertNotEqual(edited[-1]["content"], "已按修改意见生成新版本。")
+        self.assertIn("蓝", edited[-1]["content"])
+        self.assertIn("预览", edited[-1]["content"])
         raw = self.client.get("/api/projects/%s/versions/%s/raw" % (project_id, active))
         self.assertIn("--accent: #1d4ed8", raw.text)
         restored = self.client.post(

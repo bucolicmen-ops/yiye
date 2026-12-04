@@ -92,6 +92,34 @@ def summarize_title(text: str, role: str) -> str:
     return _local_title(cleaned, role)
 
 
+def summarize_revision(instruction: str, prompt: str = "") -> str:
+    cleaned = " ".join((instruction or "").split())
+    if not cleaned:
+        return "本轮修改已完成。在预览里可以直接查看；如果还想再微调，告诉我具体方向即可。"
+    if configured():
+        try:
+            raw = _complete_text(
+                (
+                    "你是网页工程师 Alex，刚按用户修改意见改完一版页面。"
+                    "用中文写一段完成说明，2到4句，像工程师口头汇报："
+                    "先点明做完了什么，再写具体动到的视觉、文案或交互；"
+                    "可提一句其余版式与交互保持不变；"
+                    "结尾提可在预览里查看，以及若还想微调可以说。"
+                    "不要标题、不要列表、不要引号包裹全文，不要说「已按修改意见生成新版本」这类空话。"
+                    "控制在 80 到 220 字。"
+                ),
+                "原始需求：%s\n修改意见：%s" % ((prompt or "未提供")[:300], cleaned[:500]),
+                0.35,
+                360,
+            )
+            note = _tidy_revision_note(raw)
+            if note:
+                return note
+        except Exception:
+            pass
+    return _local_revision_note(cleaned)
+
+
 def _tidy_title(raw: str) -> str:
     line = (raw or "").strip().splitlines()[0] if raw else ""
     line = re.sub(r"^(标题|题目)\s*[:：]\s*", "", line.strip())
@@ -102,6 +130,38 @@ def _tidy_title(raw: str) -> str:
     if len(line) < 2:
         return ""
     return line
+
+
+def _tidy_revision_note(raw: str) -> str:
+    text = " ".join((raw or "").replace("\r", "\n").split())
+    text = text.strip("「」\"'“”")
+    banned = ("已按修改意见生成新版本", "已按修改意见重写")
+    if not text or any(item in text for item in banned):
+        return ""
+    if len(text) > 280:
+        cut = text[:280]
+        end = max(cut.rfind("。"), cut.rfind("；"), cut.rfind("！"))
+        text = cut[: end + 1] if end >= 40 else cut.rstrip() + "…"
+    return text if len(text) >= 12 else ""
+
+
+def _local_revision_note(instruction: str) -> str:
+    tip = "在预览里可以直接查看；如果还想再微调，告诉我具体方向即可。"
+    for word, label in (("蓝", "蓝色"), ("绿", "绿色"), ("红", "红色"), ("橙", "橙色")):
+        if word in instruction:
+            return (
+                "%s主题已切换完成：已按你的意见把主色、强调色与相关控件统一换成%s调，"
+                "其余版式、动效与交互保持不变。%s"
+            ) % (label, label, tip)
+    short = instruction
+    for prefix in ("请帮我", "帮我", "请把", "请将", "把", "将", "请", "麻烦"):
+        if short.startswith(prefix):
+            short = short[len(prefix) :].lstrip()
+            break
+    short = short.replace("一下", "").strip(" 。.;；")
+    if len(short) > 72:
+        short = short[:72].rstrip() + "…"
+    return "本轮修改已完成：%s。其余未点名的版式与交互保持不变。%s" % (short or "已按你的意见更新页面", tip)
 
 
 def _local_title(text: str, role: str) -> str:
@@ -147,9 +207,8 @@ def _local_title(text: str, role: str) -> str:
     return short or "一页小工具"
 
 
-def _complete_text(system: str, user: str, temperature: float) -> str:
-    payload = _chat(system, user, temperature, 64)
-    return payload
+def _complete_text(system: str, user: str, temperature: float, max_tokens: int = 64) -> str:
+    return _chat(system, user, temperature, max_tokens)
 
 
 def _complete(system: str, user: str, temperature: float) -> str:
