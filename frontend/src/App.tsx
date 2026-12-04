@@ -518,9 +518,6 @@ export function App() {
                   {error}
                 </p>
               )}
-              <div className="chat-head">
-                <h1>{current.title}</h1>
-              </div>
               {current.error && <p className="banner">{current.error}</p>}
               <ol className="transcript">
                 {thread.map((item) => {
