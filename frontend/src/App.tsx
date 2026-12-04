@@ -132,6 +132,7 @@ export function App() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [opening, setOpening] = useState(false);
   const [bootViewing] = useState(() => !!(projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY)));
@@ -433,8 +434,10 @@ export function App() {
 
   async function onDeleteProject(id: string) {
     setMenuId(null);
+    if (deletingId || busy || opening) return;
     if (!window.confirm("删除这一页？版本也会一起去掉。")) return;
     setError(null);
+    setDeletingId(id);
     try {
       await deleteProject(id);
       if (sessionStorage.getItem(OPEN_KEY) === id || projectIdFromUrl() === id) {
@@ -444,9 +447,12 @@ export function App() {
         setViewingId(null);
         setPreviewOpen(false);
       }
+      setProjects((prev) => prev.filter((item) => item.id !== id));
       await refreshList();
     } catch (err) {
       setError(err instanceof Error ? err.message : "删除失败");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -649,21 +655,39 @@ export function App() {
                           </button>
                         </form>
                       ) : (
-                        <div className="project">
-                          <button type="button" className="project-open" onClick={() => openProject(item.id)}>
+                        <div className={deletingId === item.id ? "project is-deleting" : "project"}>
+                          <button
+                            type="button"
+                            className="project-open"
+                            onClick={() => openProject(item.id)}
+                            disabled={deletingId === item.id}
+                            aria-busy={deletingId === item.id}
+                          >
                             <span className="project-title">{item.title}</span>
                             <span className="project-meta">
-                              <span className={"project-status status-" + item.status}>
-                                {STATUS[item.status] || item.status}
-                              </span>
-                              {item.updated_at ? (
-                                <span className="project-time">{formatRelativeTime(item.updated_at)}</span>
-                              ) : null}
+                              {deletingId === item.id ? (
+                                <>
+                                  <span className="boot-spinner" aria-hidden="true" />
+                                  <span className="project-status">删除中</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className={"project-status status-" + item.status}>
+                                    {STATUS[item.status] || item.status}
+                                  </span>
+                                  {item.updated_at ? (
+                                    <span className="project-time">{formatRelativeTime(item.updated_at)}</span>
+                                  ) : null}
+                                </>
+                              )}
                             </span>
                           </button>
                           <ProjectMenu
                             open={menuId === item.id}
-                            onToggle={() => setMenuId(menuId === item.id ? null : item.id)}
+                            onToggle={() => {
+                              if (deletingId) return;
+                              setMenuId(menuId === item.id ? null : item.id);
+                            }}
                             onClose={() => setMenuId(null)}
                             onRename={() => startRename(item)}
                             onDelete={() => void onDeleteProject(item.id)}
