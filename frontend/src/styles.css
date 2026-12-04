@@ -662,15 +662,13 @@ textarea {
 .version-card {
   position: relative;
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
   width: min(100%, 320px);
   text-align: left;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface-muted);
-  padding: 12px 12px 12px 14px;
+  padding: 0;
   overflow: hidden;
   color: var(--ink);
 }
@@ -681,17 +679,18 @@ textarea {
   color: var(--active-ink);
 }
 .version-card-content {
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 12px 14px;
+  min-width: 0;
 }
 .version-card-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
   justify-content: center;
+  min-height: 40px;
 }
 .version-card-body strong {
   font-size: 13px;
@@ -707,25 +706,23 @@ textarea {
   color: rgba(255, 255, 255, 0.82);
 }
 .version-card-action {
-  flex: none;
-  align-self: center;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: max-content;
   align-items: center;
   justify-content: center;
   column-gap: 6px;
-  height: 36px;
+  height: 32px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
   border: 0;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 13px;
-  font-weight: 600;
-  line-height: 36px;
+  font-weight: 500;
+  line-height: 32px;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .version-card-action-icon {
   width: 14px;
@@ -738,14 +735,32 @@ textarea {
   line-height: 1;
   vertical-align: middle;
 }
-.version-card.on .version-card-action {
-  background: #fff;
-  color: var(--ink);
-}
 .version-card-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* PC：悬停居中浮出「查看预览」 */
+@media (hover: hover) and (pointer: fine) {
+  .version-card-action {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+    z-index: 1;
+  }
+  .version-card:hover .version-card-action,
+  .version-card:focus-within .version-card-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .version-card.on .version-card-action {
+    display: none;
+  }
 }
 .version-card-tool {
   display: inline-flex;
@@ -859,6 +874,33 @@ button.think-header:disabled {
   .version-card {
     width: 100%;
     max-width: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 12px 12px 14px;
+  }
+  .version-card-content {
+    flex: 1 1 auto;
+    padding: 0;
+  }
+  .version-card-action {
+    position: static;
+    transform: none;
+    flex: none;
+    align-self: center;
+    height: 36px;
+    line-height: 36px;
+    opacity: 1;
+    pointer-events: auto;
+    background: var(--ink);
+    color: var(--surface);
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  }
+  .version-card.on .version-card-action {
+    display: grid;
+    background: #fff;
+    color: var(--ink);
   }
   .hero h1 { font-size: 32px; }
   .dash-wrap { padding: 8px 16px 48px; }
