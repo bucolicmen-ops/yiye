@@ -342,7 +342,7 @@ export function App() {
           <div className="dash-wrap">
             <form className="hero" onSubmit={onCreate}>
               <h1>工作台</h1>
-              <p>写一句话，右边出现一个能点的页面。之后每改一次，对话里多一个版本。</p>
+              <p>写一句话，先并行写出两个版本并打分择优。之后每改一次，对话里再多一个版本。</p>
               <p className="hint">写给谁、要完成什么、有什么偏好，一句话就够。</p>
               <textarea
                 value={prompt}

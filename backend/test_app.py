@@ -137,19 +137,20 @@ class AppTests(unittest.TestCase):
         self.assertEqual(generated.status_code, 200, generated.text)
         body = generated.json()
         self.assertEqual(body["status"], "ready")
-        self.assertEqual(len(body["versions"]), 1)
-        made = body["versions"][0]
-        self.assertEqual(made["provider"], "mock")
-        self.assertEqual(made["source"], "generate")
+        self.assertEqual(len(body["versions"]), 2)
+        self.assertTrue(all(item["provider"] == "mock" for item in body["versions"]))
+        self.assertTrue(all(item["source"] == "race" for item in body["versions"]))
+        self.assertEqual(len({item["batch_id"] for item in body["versions"]}), 1)
+        self.assertEqual({item["lane"] for item in body["versions"]}, {"A", "B"})
+        made = [item for item in body["versions"] if item["id"] == body["active_version_id"]][0]
         self.assertIn("看板", made["label"])
-        self.assertEqual(body["active_version_id"], made["id"])
         self.assertTrue(made["share_token"])
         steps = [item for item in body["messages"] if item["kind"] == "steps"]
         self.assertEqual(
             [step["name"] for step in steps[-1]["payload"]["steps"]],
             ["写页面", "检查能否点击", "检查会不会保存", "打分"],
         )
-        self.assertTrue(any("这一版" in item["content"] for item in body["messages"]))
+        self.assertTrue(any("两个版本" in item["content"] for item in body["messages"]))
 
         chosen = made["id"]
         chosen_row = made
@@ -234,8 +235,9 @@ class AppTests(unittest.TestCase):
             self.assertEqual(generated.status_code, 200, generated.text)
             body = generated.json()
             self.assertEqual(body["status"], "ready")
-            self.assertEqual(len(body["versions"]), 1)
+            self.assertEqual(len(body["versions"]), 2)
             self.assertTrue(all(item["provider"] == "mock" for item in body["versions"]))
+            self.assertTrue(all(item["source"] == "race" for item in body["versions"]))
             self.assertTrue(any("失败" in item["content"] for item in body["messages"]))
         finally:
             os.environ["LLM_API_KEY"] = ""
@@ -299,7 +301,7 @@ class AppTests(unittest.TestCase):
         project_id = created.json()["id"]
         generated = self.client.post("/api/projects/%s/generate" % project_id)
         self.assertEqual(generated.status_code, 200, generated.text)
-        version_id = generated.json()["versions"][0]["id"]
+        version_id = generated.json()["active_version_id"]
         raw = self.client.get("/api/projects/%s/versions/%s/raw" % (project_id, version_id))
         self.assertEqual(raw.status_code, 200)
         return raw.text
@@ -308,7 +310,7 @@ class AppTests(unittest.TestCase):
         created = self.client.post("/api/projects", json={"prompt": prompt})
         project_id = created.json()["id"]
         generated = self.client.post("/api/projects/%s/generate" % project_id)
-        version_id = generated.json()["versions"][0]["id"]
+        version_id = generated.json()["active_version_id"]
         selected = self.client.post(
             "/api/projects/%s/select" % project_id,
             json={"version_id": version_id},

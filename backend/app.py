@@ -29,6 +29,10 @@ CSP = (
     "base-uri 'none'; frame-ancestors 'self'"
 )
 JOB_COOLDOWN_SEC = float(os.environ.get("JOB_COOLDOWN_SEC", "2"))
+LANES = (
+    ("A", 0.4, "视觉优先：留白清楚，层级分明，只用一种强调色。"),
+    ("B", 0.8, "交互优先：控件完整，空态、编辑、删除都能操作，状态一眼能看懂。"),
+)
 _migrated_workspaces: set = set()
 _last_job_at: dict = {}
 
@@ -383,42 +387,77 @@ def _iterate_steps(attempts: int, provider: str, fallback: Optional[str], scored
     ]
 
 
-def _one_page_steps(page: dict, scored: dict) -> list:
-    attempts = page.get("attempts") or 1
-    if page.get("fallback"):
-        retry = "重试一次后" if attempts > 1 else ""
-        write = ("%s改用示例页。" % retry) + page["fallback"]
-        write_ok = False
-    elif page.get("provider") == "mock":
-        write = "用示例页写完。"
-        write_ok = True
-    else:
-        extra = "，中间重试了一次" if attempts > 1 else ""
-        write = "由模型写完%s。" % extra
-        write_ok = True
-    click_ok, click_detail = _one_check(scored, "能输入或点击")
-    save_ok, save_detail = _one_check(scored, "数据写入 localStorage")
+def _lane_title(lane: str) -> str:
+    return "视觉优先" if lane == "A" else "交互优先"
+
+
+def _race_label(project_id: str, lane: str, prompt: str) -> str:
+    index = db.count_versions(project_id) + 1
+    return "版本 %s：%s的%s" % (index, _lane_title(lane), _subject(prompt))
+
+
+def _race_steps(lanes: list, scores: list, winner_lane: str) -> list:
+    write_bits = []
+    write_ok = True
+    for lane in lanes:
+        attempts = lane.get("attempts") or 1
+        title = _lane_title(lane["lane"])
+        if lane.get("fallback"):
+            write_ok = False
+            retry = "重试一次后" if attempts > 1 else ""
+            write_bits.append("%s%s改用示例页" % (title, retry))
+        elif lane.get("provider") == "mock":
+            write_bits.append("%s用示例页写完" % title)
+        else:
+            retry = "，重试一次后通过" if attempts > 1 else ""
+            write_bits.append("%s由模型写完%s" % (title, retry))
+    click_bits = []
+    click_ok = True
+    save_bits = []
+    save_ok = True
+    for lane, scored in zip(lanes, scores):
+        title = _lane_title(lane["lane"])
+        ok_click, _ = _one_check(scored, "能输入或点击")
+        ok_save, _ = _one_check(scored, "数据写入 localStorage")
+        click_bits.append("%s%s" % (title, "通过" if ok_click else "没通过"))
+        save_bits.append("%s%s" % (title, "通过" if ok_save else "没通过"))
+        click_ok = click_ok and ok_click
+        save_ok = save_ok and ok_save
+    totals = "，".join(
+        "%s %s 分" % (_lane_title(lane["lane"]), score["total"]) for lane, score in zip(lanes, scores)
+    )
     return [
-        {"name": "写页面", "detail": write, "ok": write_ok},
-        {"name": "检查能否点击", "detail": click_detail, "ok": click_ok},
-        {"name": "检查会不会保存", "detail": save_detail, "ok": save_ok},
-        {"name": "打分", "detail": "%s 分。" % scored["total"], "ok": True},
+        {"name": "写页面", "detail": "；".join(write_bits) + "。", "ok": write_ok},
+        {"name": "检查能否点击", "detail": "，".join(click_bits) + "。", "ok": click_ok},
+        {"name": "检查会不会保存", "detail": "，".join(save_bits) + "。", "ok": save_ok},
+        {
+            "name": "打分",
+            "detail": "%s。已选用%s。" % (totals, _lane_title(winner_lane)),
+            "ok": True,
+        },
     ]
 
 
-def _page_message(page: dict) -> str:
-    if page.get("fallback"):
-        return page["fallback"]
+def _race_message(lanes: list, scores: list, winner_lane: str) -> str:
+    parts = "，".join(
+        "%s %s 分" % (_lane_title(lane["lane"]), score["total"]) for lane, score in zip(lanes, scores)
+    )
+    failed = [lane for lane in lanes if lane["fallback"]]
+    pick = "默认选用%s，对话里可以对照切换。" % _lane_title(winner_lane)
     if not llm.configured():
-        return "没有配置模型，这一版用的是内置示例页。"
-    return "这一版写好了。"
+        return "没有配置模型，这次用内置示例页写了两个版本。%s。%s" % (parts, pick)
+    if len(failed) == len(lanes):
+        return "两个版本的模型调用都失败了，已改用示例页。%s。%s" % (parts, pick)
+    if failed:
+        return "有一个版本的模型失败了，已改用示例页。%s。%s" % (parts, pick)
+    return "两个版本都写完了。%s。%s" % (parts, pick)
 
 
-async def _build_page(prompt: str, storage_key: str) -> dict:
-    focus = "交互优先：控件完整，空态、编辑、删除都能操作，状态一眼能看懂。"
+async def _build_lane(prompt: str, storage_key: str, lane: str, temperature: float, focus: str) -> dict:
     if not llm.configured():
         return {
-            "html": mocks.render_mock(prompt, storage_key, "B"),
+            "lane": lane,
+            "html": mocks.render_mock(prompt, storage_key, lane),
             "provider": "mock",
             "fallback": None,
             "attempts": 1,
@@ -429,23 +468,41 @@ async def _build_page(prompt: str, storage_key: str) -> dict:
         attempts += 1
         try:
             html = await asyncio.to_thread(
-                llm.generate_html, prompt, storage_key, focus, 0.7
+                llm.generate_html, prompt, storage_key, focus, temperature
             )
             if not meets_minimum(score_html(html, prompt)):
                 raise RuntimeError("页面不能操作或不能保存")
-            return {"html": html, "provider": "llm", "fallback": None, "attempts": attempts}
+            return {
+                "lane": lane,
+                "html": html,
+                "provider": "llm",
+                "fallback": None,
+                "attempts": attempts,
+            }
         except Exception as exc:
             reason = llm.failure_reason(exc)
-            logger.warning("generate attempt %s failed: %s", attempt + 1, reason)
+            logger.warning("lane %s attempt %s failed: %s", lane, attempt + 1, reason)
             if attempt == 0 and llm.retryable(exc):
                 continue
             break
     return {
-        "html": mocks.render_mock(prompt, storage_key, "B"),
+        "lane": lane,
+        "html": mocks.render_mock(prompt, storage_key, lane),
         "provider": "mock",
-        "fallback": "这一版的模型失败了（%s），已改用示例页" % reason,
+        "fallback": "模型这一路失败（%s），已改用示例页" % reason,
         "attempts": attempts,
     }
+
+
+async def _build_lanes(prompt: str, storage_key: str) -> list:
+    return list(
+        await asyncio.gather(
+            *(
+                _build_lane(prompt, storage_key, lane, temperature, focus)
+                for lane, temperature, focus in LANES
+            )
+        )
+    )
 
 
 @app.get("/api/health")
@@ -551,27 +608,38 @@ async def generate(project_id: str, request: Request) -> dict:
         raise HTTPException(409, "这一页正在生成")
     _ensure_brief(project_id, project["prompt"])
     try:
-        page = await _build_page(project["prompt"], _storage_key(project_id))
-        scored = _score(page["html"], project["prompt"], page["fallback"])
-        version_id = db.add_version(
-            project_id,
-            _version_label(project_id, project["prompt"], "project"),
-            page["html"],
-            "generate",
-            None,
-            None,
-            page["provider"],
-            json.dumps(scored, ensure_ascii=False),
-        )
-        db.set_active(project_id, version_id)
-        db.ensure_share(project_id, version_id)
+        lanes = await _build_lanes(project["prompt"], _storage_key(project_id))
+        batch_id = db.new_id()
+        scores = []
+        version_ids = []
+        for lane in lanes:
+            scored = _score(lane["html"], project["prompt"], lane["fallback"])
+            scores.append(scored)
+            version_ids.append(
+                db.add_version(
+                    project_id,
+                    _race_label(project_id, lane["lane"], project["prompt"]),
+                    lane["html"],
+                    "race",
+                    lane["lane"],
+                    batch_id,
+                    lane["provider"],
+                    json.dumps(scored, ensure_ascii=False),
+                )
+            )
+        winner_index = max(range(len(scores)), key=lambda index: scores[index]["total"])
+        winner_id = version_ids[winner_index]
+        winner_lane = lanes[winner_index]["lane"]
+        db.set_active(project_id, winner_id)
+        for version_id in version_ids:
+            db.ensure_share(project_id, version_id)
         _say(
             project_id,
             "assistant",
-            _page_message(page),
+            _race_message(lanes, scores, winner_lane),
             author="alex",
             kind="steps",
-            payload={"steps": _one_page_steps(page, scored)},
+            payload={"steps": _race_steps(lanes, scores, winner_lane)},
         )
     except HTTPException:
         raise

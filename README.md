@@ -66,11 +66,11 @@ python3 -m unittest test_app.py
 
 ## 模块
 
-- `backend/app.py`：接口和页面托管。监听 `0.0.0.0`，端口读 `PORT`
+- `backend/app.py`：接口和页面托管。监听 `0.0.0.0`，端口读 `PORT`。首轮并行两路赛马并打分择优
 - `backend/db.py`：工作区、项目、对话、版本、分享链接。`/s/{token}` 打开选中的那一版，不需要工作区 cookie
 - `backend/llm.py`：模型调用。超时或不合格页面会再试一次
 - `backend/score.py`：打分。完整、可操作、能保存是最低线，达不到就不算生成成功
-- `backend/mocks.py`、`backend/templates/`：示例页（看板带拖拽）
+- `backend/mocks.py`、`backend/templates/`：示例页（视觉 / 交互两路；交互路看板带拖拽）
 - `frontend/src`：工作台、对话里的版本卡片、右侧单页预览、回退和修改。预览 iframe 不带 `allow-same-origin`，避免生成页脚本访问父页
 
 ## 技术栈
