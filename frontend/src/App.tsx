@@ -273,15 +273,28 @@ export function App() {
     if (!current || busy) return;
     const text = instruction.trim();
     if (!text) return;
+    const snapshot = current;
+    const optimistic: Message = {
+      id: "local-user-" + Date.now(),
+      role: "user",
+      author: "user",
+      kind: "text",
+      content: text,
+      payload: null,
+      created_at: new Date().toISOString(),
+    };
+    setCurrent({ ...current, messages: [...current.messages, optimistic] });
+    setInstruction("");
     setBusy(true);
     setBusyLabel("正在按修改意见重做这一页。");
     setError(null);
     try {
       const done = await iterateProject(current.id, text);
       showProject(done, { openPreview: false });
-      setInstruction("");
       await refreshList();
     } catch (err) {
+      setCurrent(snapshot);
+      setInstruction(text);
       setError(err instanceof Error ? err.message : "修改失败");
     } finally {
       setBusy(false);
