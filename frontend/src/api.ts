@@ -114,15 +114,43 @@ export async function ensureWorkspace(): Promise<void> {
   if (!response.ok) throw new Error(await readError(response));
 }
 
-export function bootstrap(projectId?: string | null): Promise<Bootstrap> {
-  return request<Bootstrap>(
-    "/api/bootstrap",
-    {
-      method: "POST",
-      body: JSON.stringify({ project_id: projectId || null }),
-    },
-    false,
-  );
+async function bootstrapLegacy(projectId?: string | null): Promise<Bootstrap> {
+  await ensureWorkspace();
+  const [config, projects] = await Promise.all([getConfig(), listProjects()]);
+  let project: Project | null = null;
+  if (projectId) {
+    try {
+      project = await getProject(projectId);
+    } catch {
+      project = null;
+    }
+  }
+  return {
+    workspace_id: "",
+    config,
+    projects,
+    project,
+  };
+}
+
+export async function bootstrap(projectId?: string | null): Promise<Bootstrap> {
+  try {
+    return await request<Bootstrap>(
+      "/api/bootstrap",
+      {
+        method: "POST",
+        body: JSON.stringify({ project_id: projectId || null }),
+      },
+      false,
+    );
+  } catch (err) {
+    // Old workers / transient routing can reject POST /api/bootstrap with 405.
+    try {
+      return await bootstrapLegacy(projectId);
+    } catch {
+      throw err;
+    }
+  }
 }
 
 export function getConfig(): Promise<Config> {

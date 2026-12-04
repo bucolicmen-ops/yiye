@@ -406,7 +406,14 @@ export function App() {
   const latestStepsId = [...thread]
     .reverse()
     .find((item) => item.kind === "message" && item.message.kind === "steps")?.id;
-  const modeLabel = config?.llm_configured ? config.model || "已配置模型" : "示例模式";
+  const modeLabel = !config
+    ? error
+      ? "未连接"
+      : "连接中…"
+    : config.llm_configured
+      ? config.model || "已配置模型"
+      : "示例模式";
+  const showBootLoading = !ready && !error;
   const showOpenLoading = opening || (!ready && bootViewing);
   const shellViewing = !!current || showOpenLoading;
   const mobilePreview = narrow && previewOpen && !!current && !!viewing;
@@ -456,6 +463,16 @@ export function App() {
           </section>
         </main>
       )}
+      {showBootLoading && !showOpenLoading && (
+        <main className="dashboard" aria-busy="true">
+          <div className="dash-wrap">
+            <div className="boot-loading" style={{ padding: "48px 0" }}>
+              <span className="boot-spinner" aria-hidden="true" />
+              正在打开工作台…
+            </div>
+          </div>
+        </main>
+      )}
       {ready && !current && !opening && (
         <main className="dashboard" aria-busy={busy}>
           <p className="sr" aria-live="polite">
@@ -464,6 +481,14 @@ export function App() {
           {error && (
             <p className="banner" role="alert">
               {error}
+              <button
+                type="button"
+                className="banner-retry"
+                onClick={() => window.location.reload()}
+                style={{ marginLeft: 12 }}
+              >
+                再试一次
+              </button>
             </p>
           )}
           <div className="dash-wrap">
