@@ -274,25 +274,27 @@ export function App() {
 
   async function onOpenPreview(versionId: string) {
     if (!current || busy) return;
-    setBusy(true);
-    setBusyLabel("");
+    const projectId = current.id;
     setError(null);
+    setViewingId(versionId);
+    if (narrow) {
+      setPreviewOpen(true);
+      writeProjectUrl(projectId, versionId);
+    } else {
+      setPreviewOpen(false);
+      writeProjectUrl(projectId, null);
+    }
     try {
-      const next = await selectVersion(current.id, versionId);
+      const next = await selectVersion(projectId, versionId);
       setCurrent(repairProjectMessages(next));
       setViewingId(versionId);
       await refreshList();
-      if (narrow) {
-        setPreviewOpen(true);
-        writeProjectUrl(next.id, versionId);
-      } else {
-        setPreviewOpen(false);
-        writeProjectUrl(next.id, null);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "打开预览失败");
-    } finally {
-      setBusy(false);
+      if (narrow) {
+        setPreviewOpen(false);
+        writeProjectUrl(projectId, null);
+      }
     }
   }
 
