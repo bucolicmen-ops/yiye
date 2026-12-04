@@ -36,7 +36,7 @@ export function VersionCard({
               </button>
             ) : null}
             <a className="version-card-tool" href={downloadHref}>
-              下载
+              下载项目
             </a>
           </div>
         </div>
@@ -63,7 +63,7 @@ export function VersionCard({
           </button>
         ) : null}
         <a className="text-btn" href={downloadHref}>
-          下载
+          下载项目
         </a>
       </div>
     </div>
