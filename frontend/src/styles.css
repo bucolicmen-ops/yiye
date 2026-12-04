@@ -682,14 +682,40 @@ textarea {
 .version-card-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
   padding: 0 14px 12px;
 }
-.version-card.on .version-card-tools .text-btn {
-  color: rgba(255, 255, 255, 0.9);
+.version-card-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.version-card.on .version-card-tools .text-btn:hover {
-  color: #fff;
+.version-card-tool:hover {
+  border-color: var(--send-muted);
+  background: #fff;
+}
+.version-card-tool:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.version-card.on .version-card-tool {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ink);
+}
+.version-card.on .version-card-tool:hover {
+  background: #fff;
 }
 .version-tools { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 2px 0; }
 .text-btn {

@@ -45,11 +45,11 @@ export function VersionCard({
       </button>
       <div className="version-card-tools">
         {version.share_token ? (
-          <button type="button" className="text-btn" disabled={disabled} onClick={onCopyShare}>
-            {copied ? "已复制分享链接" : "复制分享链接"}
+          <button type="button" className="version-card-tool" disabled={disabled} onClick={onCopyShare}>
+            {copied ? "已复制" : "复制分享链接"}
           </button>
         ) : null}
-        <a className="text-btn" href={downloadHref}>
+        <a className="version-card-tool" href={downloadHref}>
           下载这一版
         </a>
       </div>
