@@ -31,7 +31,12 @@
   .tag.mid { background: #fef3c7; color: #92400e; }
   .tag.low { background: #e7f5ef; color: #0f6e56; }
   .empty { color: var(--muted); font-size: 12px; }
-  @media (max-width: 800px) { .board { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) {
+    header, form.add, .board { padding-left: 14px; padding-right: 14px; }
+    .board { grid-template-columns: 1fr; }
+    form.add { flex-direction: column; }
+    input[type="text"], select, button { width: 100%; min-height: 42px; }
+  }
 </style>
 </head>
 <body class="@@DENSITY@@">

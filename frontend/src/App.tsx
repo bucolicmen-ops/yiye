@@ -39,6 +39,7 @@ const STATUS: Record<string, string> = {
 };
 
 const OPEN_KEY = "yiye_open_project";
+const NARROW_QUERY = "(max-width: 960px)";
 
 function focusVersion(project: Project): string | null {
   return project.active_version_id || project.versions[project.versions.length - 1]?.id || null;
@@ -48,10 +49,16 @@ function projectIdFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get("p");
 }
 
-function writeProjectUrl(id: string | null) {
+function versionIdFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("v");
+}
+
+function writeProjectUrl(id: string | null, versionId: string | null = null) {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set("p", id);
   else url.searchParams.delete("p");
+  if (id && versionId) url.searchParams.set("v", versionId);
+  else url.searchParams.delete("v");
   const next = url.pathname + url.search + url.hash;
   const current = window.location.pathname + window.location.search + window.location.hash;
   if (next !== current) window.history.replaceState(null, "", next);
@@ -96,6 +103,10 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(() => !!versionIdFromUrl());
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia(NARROW_QUERY).matches : false,
+  );
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -104,23 +115,46 @@ export function App() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const media = window.matchMedia(NARROW_QUERY);
+    const sync = () => setNarrow(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
     if (!busy) return;
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [busy, busyLabel]);
 
-  function showProject(project: Project) {
+  function showProject(project: Project, options?: { previewVersionId?: string | null; openPreview?: boolean }) {
+    const nextView = options?.previewVersionId || focusVersion(project);
     setCurrent(project);
-    setViewingId(focusVersion(project));
+    setViewingId(nextView);
     sessionStorage.setItem(OPEN_KEY, project.id);
-    writeProjectUrl(project.id);
+    const shouldPreview = options?.openPreview ?? (narrow && !!versionIdFromUrl());
+    if (shouldPreview && nextView) {
+      setPreviewOpen(true);
+      writeProjectUrl(project.id, nextView);
+    } else {
+      setPreviewOpen(false);
+      writeProjectUrl(project.id, null);
+    }
   }
 
   function showDashboard() {
     setCurrent(null);
     setViewingId(null);
+    setPreviewOpen(false);
     setError(null);
     sessionStorage.removeItem(OPEN_KEY);
-    writeProjectUrl(null);
+    writeProjectUrl(null, null);
+  }
+
+  function closeMobilePreview() {
+    if (!current) return;
+    setPreviewOpen(false);
+    writeProjectUrl(current.id, null);
   }
 
   useEffect(() => {
@@ -133,18 +167,23 @@ export function App() {
         setConfig(nextConfig);
         setProjects(nextProjects);
         const saved = projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY);
+        const savedVersion = versionIdFromUrl();
         if (saved) {
           try {
             const opened = await getProject(saved);
             if (!alive) return;
-            setCurrent(opened);
-            setViewingId(focusVersion(opened));
-            sessionStorage.setItem(OPEN_KEY, opened.id);
-            writeProjectUrl(opened.id);
+            const previewId =
+              savedVersion && opened.versions.some((item) => item.id === savedVersion)
+                ? savedVersion
+                : focusVersion(opened);
+            showProject(opened, {
+              previewVersionId: previewId,
+              openPreview: !!savedVersion && window.matchMedia(NARROW_QUERY).matches,
+            });
           } catch {
             if (!alive) return;
             sessionStorage.removeItem(OPEN_KEY);
-            writeProjectUrl(null);
+            writeProjectUrl(null, null);
           }
         }
       } catch (err) {
@@ -158,6 +197,10 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!narrow) setPreviewOpen(false);
+  }, [narrow]);
+
   async function refreshList() {
     setProjects(await listProjects());
   }
@@ -165,7 +208,7 @@ export function App() {
   async function openProject(id: string) {
     setError(null);
     try {
-      showProject(await getProject(id));
+      showProject(await getProject(id), { openPreview: false });
     } catch (err) {
       setError(err instanceof Error ? err.message : "这一页没有打开");
     }
@@ -182,15 +225,15 @@ export function App() {
     try {
       const created = await createProject(text);
       createdId = created.id;
-      showProject(created);
+      showProject(created, { openPreview: false });
       await refreshList();
       const done = await generateProject(created.id);
-      showProject(done);
+      showProject(done, { openPreview: false });
       await refreshList();
     } catch (err) {
       setError(err instanceof Error ? err.message : "生成失败");
       try {
-        if (createdId) showProject(await getProject(createdId));
+        if (createdId) showProject(await getProject(createdId), { openPreview: false });
         await refreshList();
       } catch {
         /* 列表刷新失败时保留原错误 */
@@ -201,7 +244,7 @@ export function App() {
     }
   }
 
-  async function onSelect(versionId: string) {
+  async function onOpenPreview(versionId: string) {
     if (!current || busy) return;
     setBusy(true);
     setBusyLabel("");
@@ -211,8 +254,15 @@ export function App() {
       setCurrent(next);
       setViewingId(versionId);
       await refreshList();
+      if (narrow) {
+        setPreviewOpen(true);
+        writeProjectUrl(next.id, versionId);
+      } else {
+        setPreviewOpen(false);
+        writeProjectUrl(next.id, null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "选用失败");
+      setError(err instanceof Error ? err.message : "打开预览失败");
     } finally {
       setBusy(false);
     }
@@ -228,7 +278,7 @@ export function App() {
     setError(null);
     try {
       const done = await iterateProject(current.id, text);
-      showProject(done);
+      showProject(done, { openPreview: false });
       setInstruction("");
       await refreshList();
     } catch (err) {
@@ -280,9 +330,10 @@ export function App() {
       await deleteProject(id);
       if (sessionStorage.getItem(OPEN_KEY) === id || projectIdFromUrl() === id) {
         sessionStorage.removeItem(OPEN_KEY);
-        writeProjectUrl(null);
+        writeProjectUrl(null, null);
         setCurrent(null);
         setViewingId(null);
+        setPreviewOpen(false);
       }
       await refreshList();
     } catch (err) {
@@ -294,23 +345,45 @@ export function App() {
   const thread = current ? threadOf(current) : [];
   const modeLabel = config?.llm_configured ? config.model || "已配置模型" : "示例模式";
   const shellViewing = !!current || (!ready && bootViewing);
+  const mobilePreview = narrow && previewOpen && !!current && !!viewing;
 
   return (
-    <div className={shellViewing ? "shell viewing" : "shell"} aria-busy={!ready}>
+    <div
+      className={[
+        shellViewing ? "shell viewing" : "shell",
+        narrow ? "narrow" : "",
+        mobilePreview ? "mobile-previewing" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      aria-busy={!ready}
+    >
       <header className="top">
-        <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
-          <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
-            页
-          </GlyphBadge>
-          <div>
-            <strong>一页</strong>
-            <p>工作台</p>
-          </div>
-        </button>
+        {mobilePreview ? (
+          <button type="button" className="brand back" onClick={closeMobilePreview}>
+            <span className="back-chevron" aria-hidden="true">
+              ‹
+            </span>
+            <div>
+              <strong>返回对话</strong>
+              <p>预览</p>
+            </div>
+          </button>
+        ) : (
+          <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
+            <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
+              页
+            </GlyphBadge>
+            <div>
+              <strong>一页</strong>
+              <p>工作台</p>
+            </div>
+          </button>
+        )}
         <span className={config?.llm_configured ? "pill on" : "pill"}>{modeLabel}</span>
       </header>
       {!ready && bootViewing && (
-        <main className="workspace" aria-busy="true">
+        <main className="workspace chat-only" aria-busy="true">
           <section className="chat" aria-label="对话">
             <div className="chat-scroll">
               <div className="boot-loading">
@@ -319,7 +392,7 @@ export function App() {
               </div>
             </div>
           </section>
-          <section className="preview" aria-label="页面预览">
+          <section className="preview desktop-preview" aria-label="页面预览">
             <div className="empty-preview">
               <div className="boot-loading">
                 <span className="boot-spinner" aria-hidden="true" />
@@ -429,8 +502,8 @@ export function App() {
           </div>
         </main>
       )}
-      {ready && current && (
-        <main className="workspace" aria-busy={busy}>
+      {ready && current && !mobilePreview && (
+        <main className="workspace chat-only" aria-busy={busy}>
           <p className="sr" aria-live="polite">
             {busy ? "正在生成，请稍等。" : error || ""}
           </p>
@@ -459,7 +532,7 @@ export function App() {
                           version={item.version}
                           viewing={item.version.id === viewingId}
                           disabled={busy}
-                          onView={() => onSelect(item.version.id)}
+                          onView={() => void onOpenPreview(item.version.id)}
                         />
                       )}
                     </li>
@@ -469,15 +542,15 @@ export function App() {
               {busy && busyLabel && <PendingSteps label={busyLabel} />}
               <div ref={chatEndRef} />
             </div>
-            {viewing && (
-              <div className="chat-dock">
-                <Composer
-                  value={instruction}
-                  busy={busy}
-                  onChange={setInstruction}
-                  onSubmit={onIterate}
-                />
-                <p className="version-tools">
+            <div className="chat-dock">
+              <Composer
+                value={instruction}
+                busy={busy || !viewing}
+                onChange={setInstruction}
+                onSubmit={onIterate}
+              />
+              {viewing && (
+                <p className="version-tools desktop-only-tools">
                   {viewing.share_token && (
                     <button
                       type="button"
@@ -491,16 +564,40 @@ export function App() {
                     下载这一版
                   </a>
                 </p>
-              </div>
-            )}
+              )}
+            </div>
           </section>
-          <section className="preview" aria-label="页面预览">
+          <section className="preview desktop-preview" aria-label="页面预览">
             {viewing && <Frame projectId={current.id} version={viewing} />}
             {!viewing && (
               <div className="empty-preview">
                 <p>页面会出现在这里。</p>
               </div>
             )}
+          </section>
+        </main>
+      )}
+      {ready && current && mobilePreview && viewing && (
+        <main className="preview-page" aria-busy={busy} aria-label="页面预览">
+          <div className="preview-page-meta">
+            <h1>{viewing.label}</h1>
+            <p className="version-tools">
+              {viewing.share_token && (
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => onCopyShare(viewing.share_token || "")}
+                >
+                  {copiedToken === viewing.share_token ? "已复制分享链接" : "复制分享链接"}
+                </button>
+              )}
+              <a className="text-btn" href={downloadUrl(current.id, viewing.id)}>
+                下载这一版
+              </a>
+            </p>
+          </div>
+          <section className="preview preview-page-stage">
+            <Frame projectId={current.id} version={viewing} />
           </section>
         </main>
       )}

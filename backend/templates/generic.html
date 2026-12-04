@@ -23,6 +23,12 @@
   li.done span { text-decoration: line-through; color: var(--muted); }
   li span { flex: 1; }
   body.compact main { max-width: 560px; }
+  @media (max-width: 640px) {
+    main { padding: 18px 14px 36px; }
+    h1 { font-size: 24px; }
+    .add { flex-direction: column; }
+    .add input, .add button, textarea, input[type="text"] { min-height: 42px; width: 100%; }
+  }
 </style>
 </head>
 <body class="@@DENSITY@@">

@@ -95,23 +95,26 @@ function writeBag(key: string, values: Record<string, string>) {
 
 function injectPreview(html: string, scope: string): string {
   const shim = "<script>" + SHIM.split("__SCOPE__").join(scope) + "</script>";
-  const meta = '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '" />';
+  const csp = '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '" />';
+  const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
   const lower = html.toLowerCase();
+  const hasViewport = lower.includes('name="viewport"') || lower.includes("name='viewport'");
+  const headInject = csp + (hasViewport ? "" : viewport) + shim;
   const headAt = lower.indexOf("<head");
   if (headAt >= 0) {
     const close = html.indexOf(">", headAt);
     if (close >= 0) {
-      return html.slice(0, close + 1) + meta + shim + html.slice(close + 1);
+      return html.slice(0, close + 1) + headInject + html.slice(close + 1);
     }
   }
   const htmlAt = lower.indexOf("<html");
   if (htmlAt >= 0) {
     const close = html.indexOf(">", htmlAt);
     if (close >= 0) {
-      return html.slice(0, close + 1) + "<head>" + meta + shim + "</head>" + html.slice(close + 1);
+      return html.slice(0, close + 1) + "<head>" + headInject + "</head>" + html.slice(close + 1);
     }
   }
-  return meta + shim + html;
+  return headInject + html;
 }
 
 export function Frame({ projectId, version }: { projectId: string; version: Version }) {

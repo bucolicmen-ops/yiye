@@ -56,6 +56,19 @@ button.brand { border: 0; background: transparent; padding: 0; text-align: left;
 }
 
 .brand { display: flex; gap: 10px; align-items: center; }
+.brand.back { gap: 6px; }
+.back-chevron {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+  flex: none;
+}
 .brand p { margin: 0; color: var(--muted); font-size: 12px; }
 .brand strong { display: block; letter-spacing: -0.03em; }
 .mark {
@@ -614,7 +627,6 @@ textarea {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   opacity: 1;
   pointer-events: none;
-  transition: opacity 0.15s ease;
 }
 .version-card-action-icon {
   width: 14px;
@@ -627,14 +639,11 @@ textarea {
   line-height: 1;
   vertical-align: middle;
 }
-@media (hover: hover) and (pointer: fine) {
-  .version-card-action { opacity: 0; }
-  .version-card:hover .version-card-action,
-  .version-card:focus-visible .version-card-action {
-    opacity: 1;
-  }
+.version-card.on .version-card-action {
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ink);
 }
-.version-tools { display: flex; gap: 14px; margin: 10px 2px 0; }
+.version-tools { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 2px 0; }
 .text-btn {
   border: 0;
   background: transparent;
@@ -673,19 +682,61 @@ button.think-header:disabled {
   opacity: 1;
 }
 
+.preview-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+.preview-page-meta {
+  flex: none;
+  padding: 4px 4px 0;
+}
+.preview-page-meta h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.preview-page-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 12px;
+}
+
 @media (max-width: 960px) {
-  .shell { height: auto; min-height: 100vh; }
-  .workspace {
+  .shell {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .workspace.chat-only {
     flex-direction: column;
     padding: 0 8px 8px;
-    gap: 8px;
+    gap: 0;
   }
-  .chat {
-    width: auto;
-    max-height: 42vh;
+  .workspace.chat-only .chat {
+    width: 100%;
+    max-height: none;
+    flex: 1 1 auto;
   }
-  .preview { min-height: 52vh; }
+  .workspace.chat-only .desktop-preview,
+  .desktop-only-tools {
+    display: none;
+  }
+  .version-card {
+    width: 100%;
+    max-width: none;
+  }
   .hero h1 { font-size: 32px; }
+  .dash-wrap { padding: 8px 16px 48px; }
+}
+
+@media (min-width: 961px) {
+  .preview-page { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
