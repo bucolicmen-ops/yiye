@@ -104,8 +104,9 @@ function threadOf(project: Project): ThreadItem[] {
       const message = row.message;
       const fromUser = message.author === "user" || message.role === "user";
       if (fromUser || message.kind === "brief") continue;
+      // Place cards above the following Alex reply so ThinkPanel cannot bury them
       if (message.created_at >= version.created_at) {
-        insertAt = index + 1;
+        insertAt = index;
         break;
       }
     }
@@ -164,8 +165,18 @@ export function App() {
     if (!current || !viewingId || busy) return;
     if (scrollToEndAfterBusy.current) {
       scrollToEndAfterBusy.current = false;
-      chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-      return;
+      const versions = current.versions;
+      const latest = versions[versions.length - 1];
+      const batchId = latest?.batch_id;
+      const firstOfBatch =
+        (batchId ? versions.find((item) => item.batch_id === batchId) : null) || latest;
+      const targetId = firstOfBatch?.id || viewingId;
+      const node = document.getElementById("thread-version-" + targetId);
+      const frame = window.requestAnimationFrame(() => {
+        if (node) node.scrollIntoView({ behavior: "smooth", block: "start" });
+        else chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      });
+      return () => window.cancelAnimationFrame(frame);
     }
     const node = document.getElementById("thread-version-" + viewingId);
     if (!node) return;
