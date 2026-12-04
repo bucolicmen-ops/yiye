@@ -17,7 +17,9 @@ app_module.JOB_COOLDOWN_SEC = 0.0
 
 def good_page(prompt_bits: str) -> str:
     body = (
-        "<!doctype html><html><body><p>%s</p><input><button>加</button>"
+        "<!doctype html><html><head>"
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "</head><body><p>%s</p><input><button>加</button>"
         "<div draggable=\"true\"></div><script>localStorage.setItem('yiye_demo','1')</script></body></html>"
     ) % prompt_bits
     return body.replace("</body>", "<!--" + ("x" * 900) + "--></body>")
