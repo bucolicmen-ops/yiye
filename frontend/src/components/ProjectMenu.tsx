@@ -34,7 +34,9 @@ export function ProjectMenu({
   return (
     <div className="project-more" ref={root}>
       <button type="button" className="more-btn" aria-label="更多" aria-expanded={open} onClick={onToggle}>
-        …
+        <span className="more-dots" aria-hidden="true">
+          ···
+        </span>
       </button>
       {open && (
         <div className="project-menu" role="menu">

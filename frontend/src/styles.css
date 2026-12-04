@@ -219,18 +219,30 @@ button.brand { border: 0; background: transparent; padding: 0; text-align: left;
   position: relative;
   margin-left: auto;
   flex: none;
+  display: flex;
+  align-items: center;
+  align-self: center;
 }
 .more-btn {
   border: 0;
   background: transparent;
-  padding: 0 4px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   color: var(--muted);
+  border-radius: 8px;
+}
+.more-dots {
+  display: block;
   font-size: 18px;
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
+  transform: translateY(-1px);
 }
 .more-btn:hover,
-.more-btn[aria-expanded="true"] { color: var(--ink); }
+.more-btn[aria-expanded="true"] { color: var(--ink); background: var(--surface-muted); }
 .project-menu {
   position: absolute;
   top: calc(100% + 6px);
