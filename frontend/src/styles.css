@@ -56,17 +56,47 @@ button.brand { border: 0; background: transparent; padding: 0; text-align: left;
 }
 
 .brand { display: flex; gap: 10px; align-items: center; }
-.brand.back { gap: 6px; }
+.top.preview-top {
+  position: relative;
+  justify-content: space-between;
+  gap: 8px;
+}
+.preview-back {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  flex: none;
+  z-index: 1;
+}
 .back-chevron {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   background: var(--surface-muted);
   font-size: 22px;
   line-height: 1;
   color: var(--ink);
+  flex: none;
+}
+.preview-title {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.preview-top-spacer {
+  width: 32px;
+  height: 32px;
   flex: none;
 }
 .brand p { margin: 0; color: var(--muted); font-size: 12px; }
@@ -692,13 +722,11 @@ button.think-header:disabled {
 }
 .preview-page-meta {
   flex: none;
-  padding: 4px 4px 0;
+  padding: 0 4px;
 }
-.preview-page-meta h1 {
+.preview-page-meta .version-tools {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
+  justify-content: center;
 }
 .preview-page-stage {
   flex: 1 1 auto;

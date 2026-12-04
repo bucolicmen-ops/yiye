@@ -358,29 +358,31 @@ export function App() {
         .join(" ")}
       aria-busy={!ready}
     >
-      <header className="top">
-        {mobilePreview ? (
-          <button type="button" className="brand back" onClick={closeMobilePreview}>
-            <span className="back-chevron" aria-hidden="true">
-              ‹
-            </span>
-            <div>
-              <strong>返回对话</strong>
-              <p>预览</p>
-            </div>
-          </button>
+      <header className={mobilePreview ? "top preview-top" : "top"}>
+        {mobilePreview && viewing ? (
+          <>
+            <button type="button" className="preview-back" onClick={closeMobilePreview} aria-label="返回对话">
+              <span className="back-chevron" aria-hidden="true">
+                ‹
+              </span>
+            </button>
+            <h1 className="preview-title">{viewing.label}</h1>
+            <span className="preview-top-spacer" aria-hidden="true" />
+          </>
         ) : (
-          <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
-            <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
-              页
-            </GlyphBadge>
-            <div>
-              <strong>一页</strong>
-              <p>工作台</p>
-            </div>
-          </button>
+          <>
+            <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
+              <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
+                页
+              </GlyphBadge>
+              <div>
+                <strong>一页</strong>
+                <p>工作台</p>
+              </div>
+            </button>
+            <span className={config?.llm_configured ? "pill on" : "pill"}>{modeLabel}</span>
+          </>
         )}
-        <span className={config?.llm_configured ? "pill on" : "pill"}>{modeLabel}</span>
       </header>
       {!ready && bootViewing && (
         <main className="workspace chat-only" aria-busy="true">
@@ -580,7 +582,6 @@ export function App() {
       {ready && current && mobilePreview && viewing && (
         <main className="preview-page" aria-busy={busy} aria-label="页面预览">
           <div className="preview-page-meta">
-            <h1>{viewing.label}</h1>
             <p className="version-tools">
               {viewing.share_token && (
                 <button
