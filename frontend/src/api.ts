@@ -79,10 +79,16 @@ export type Bootstrap = {
 async function readError(response: Response): Promise<string> {
   try {
     const data = await response.json();
-    if (typeof data.detail === "string") return data.detail;
+    if (typeof data.detail === "string") {
+      if (data.detail === "Method Not Allowed") {
+        return "接口方法不支持，请强刷后再试";
+      }
+      return data.detail;
+    }
   } catch {
     /* 非 JSON 错误页 */
   }
+  if (response.status === 405) return "接口方法不支持，请强刷后再试";
   return "请求失败（" + response.status + "）";
 }
 

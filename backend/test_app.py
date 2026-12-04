@@ -200,6 +200,11 @@ class AppTests(unittest.TestCase):
             index = self.client.get("/")
             self.assertEqual(index.status_code, 200)
             self.assertEqual(index.headers.get("cache-control"), "no-cache")
+            head = self.client.head("/assets/boot-cache-check.js")
+            self.assertEqual(head.status_code, 200)
+            missing = self.client.post("/api/does-not-exist", json={})
+            self.assertEqual(missing.status_code, 404)
+            self.assertEqual(missing.json()["detail"], "没有这个接口")
         finally:
             if asset_path.exists():
                 asset_path.unlink()

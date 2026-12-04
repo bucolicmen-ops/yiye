@@ -1087,7 +1087,14 @@ def download_version(project_id: str, version_id: str, request: Request) -> Resp
     )
 
 
-@app.get("/{full_path:path}")
+@app.api_route("/api/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
+def api_fallback(full_path: str):
+    # Registered after real API routes. Prevents the SPA GET catch-all from turning
+    # unknown /api/* POSTs into a confusing "Method Not Allowed".
+    raise HTTPException(404, "没有这个接口")
+
+
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
 def spa(full_path: str):
     if full_path == "api" or full_path.startswith("api/"):
         raise HTTPException(404, "没有这个接口")
