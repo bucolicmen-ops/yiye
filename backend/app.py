@@ -179,7 +179,7 @@ def _detail(workspace_id: str, project_id: str) -> dict:
         "error": row["error"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
-        "messages": [_message_out(item) for item in db.list_messages(project_id)],
+        "messages": _repair_messages(db.list_messages(project_id)),
         "versions": [_version_out(item, shares) for item in db.list_versions(project_id)],
     }
 
@@ -370,10 +370,86 @@ def _one_check(scored: dict, name: str):
 
 
 def _theme_hint(text: str) -> str:
-    for word, label in (("绿", "绿色"), ("蓝", "蓝色"), ("红", "红色"), ("橙", "橙色"), ("紫", "紫色")):
-        if word in (text or ""):
+    raw = text or ""
+    lower = raw.lower()
+    for word, label in (
+        ("绿", "绿色"),
+        ("green", "绿色"),
+        ("蓝", "蓝色"),
+        ("blue", "蓝色"),
+        ("红", "红色"),
+        ("red", "红色"),
+        ("橙", "橙色"),
+        ("orange", "橙色"),
+        ("紫", "紫色"),
+        ("purple", "紫色"),
+    ):
+        haystack = lower if word.isascii() else raw
+        if word in haystack:
             return label
     return ""
+
+
+STALE_ITERATE_NAMES = ("改页面", "检查能否点击", "检查会不会保存")
+STALE_ITERATE_NOTES = (
+    "已按修改意见生成新版本。",
+    "已按修改意见重写。",
+)
+
+
+def _is_stale_iterate_message(content: str, payload: Optional[dict]) -> bool:
+    steps = (payload or {}).get("steps") or []
+    names = tuple(item.get("name") for item in steps)
+    if names == STALE_ITERATE_NAMES:
+        return True
+    text = (content or "").strip()
+    return text in STALE_ITERATE_NOTES or text.startswith("已按修改意见生成新版本")
+
+
+def _score_from_steps(steps: list) -> dict:
+    click = next((item for item in steps if "点击" in (item.get("name") or "")), None)
+    save = next((item for item in steps if "保存" in (item.get("name") or "")), None)
+    return {
+        "total": 0,
+        "bytes": 0,
+        "checks": [
+            {
+                "name": "能输入或点击",
+                "ok": True if click is None else bool(click.get("ok", True)),
+                "points": 1,
+            },
+            {
+                "name": "数据写入 localStorage",
+                "ok": True if save is None else bool(save.get("ok", True)),
+                "points": 1,
+            },
+        ],
+    }
+
+
+def _repair_messages(rows: list) -> list:
+    repaired = []
+    prev_user = ""
+    for row in rows:
+        item = _message_out(row)
+        if item["author"] == "user" or item["role"] == "user":
+            prev_user = item["content"]
+            repaired.append(item)
+            continue
+        if item["kind"] == "steps" and _is_stale_iterate_message(item["content"], item["payload"]):
+            old_steps = (item["payload"] or {}).get("steps") or []
+            item["content"] = llm.local_revision_note(prev_user)
+            item["payload"] = {
+                "steps": _iterate_steps(
+                    prev_user,
+                    1,
+                    "llm",
+                    None,
+                    _score_from_steps(old_steps),
+                )
+            }
+        repaired.append(item)
+    return repaired
 
 
 def _step(name: str, detail: str, ok: bool = True, kind: str = "file", extras: Optional[list] = None) -> dict:
@@ -889,6 +965,9 @@ async def iterate(project_id: str, body: InstructionBody, request: Request) -> d
         note = fallback
     else:
         note = await asyncio.to_thread(llm.summarize_revision, instruction, project["prompt"])
+    if _is_stale_iterate_message(note, None):
+        note = llm.local_revision_note(instruction)
+    steps = _iterate_steps(instruction, attempts, provider, fallback, scored)
     _say(project_id, "user", instruction, author="user")
     _say(
         project_id,
@@ -896,7 +975,7 @@ async def iterate(project_id: str, body: InstructionBody, request: Request) -> d
         note,
         author="alex",
         kind="steps",
-        payload={"steps": _iterate_steps(instruction, attempts, provider, fallback, scored)},
+        payload={"steps": steps},
     )
     return _detail(workspace["id"], project_id)
 

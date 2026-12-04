@@ -145,6 +145,10 @@ def _tidy_revision_note(raw: str) -> str:
     return text if len(text) >= 12 else ""
 
 
+def local_revision_note(instruction: str) -> str:
+    return _local_revision_note(" ".join((instruction or "").split()))
+
+
 def _local_revision_note(instruction: str) -> str:
     tip = "在预览里可以直接查看；如果还想再微调，告诉我具体方向即可。"
     for word, label in (("蓝", "蓝色"), ("绿", "绿色"), ("红", "红色"), ("橙", "橙色")):
