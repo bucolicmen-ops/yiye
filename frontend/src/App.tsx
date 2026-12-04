@@ -494,6 +494,7 @@ export function App() {
                   rows={4}
                   aria-label="需求"
                   placeholder="描述你想做的页面"
+                  autoComplete="off"
                   required
                 />
                 <div className="hero-bar">
