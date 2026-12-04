@@ -393,8 +393,7 @@ def _rewrite_prompt_blurbs(project_id: str, prompt: str) -> None:
 
 
 def _refresh_workspace(workspace_id: str, force: bool = False) -> None:
-    """Merge duplicates always; migrate titles/blurbs once per process (or when forced)."""
-    db.merge_duplicate_projects(workspace_id)
+    """Migrate titles/blurbs once per process (or when forced)."""
     if not force and workspace_id in _migrated_workspaces:
         return
     for row in db.list_projects(workspace_id):
@@ -859,10 +858,6 @@ def projects(request: Request) -> dict:
 def create_project(body: PromptBody, request: Request) -> dict:
     workspace = _workspace(request)
     prompt = _clean(body.prompt, 2000, "先写一句话需求")
-    db.merge_duplicate_projects(workspace["id"])
-    existing = db.find_project_id_by_prompt(workspace["id"], prompt)
-    if existing:
-        return _detail(workspace["id"], existing)
     project_id = db.create_project(
         workspace["id"],
         llm.summarize_title(prompt, "project"),
