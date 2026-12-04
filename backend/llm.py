@@ -75,6 +75,13 @@ def revise_html(prompt: str, previous_html: str, instruction: str, storage_key: 
     raise RuntimeError("模型输出被截断")
 
 
+def quick_title(text: str, role: str = "project") -> str:
+    cleaned = " ".join((text or "").split())
+    if not cleaned:
+        return "未命名"
+    return _local_title(cleaned, role)
+
+
 def summarize_title(text: str, role: str) -> str:
     cleaned = " ".join((text or "").split())
     if not cleaned:

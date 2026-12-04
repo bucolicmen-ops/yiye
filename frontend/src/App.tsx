@@ -261,26 +261,31 @@ export function App() {
   async function onCreate(event: FormEvent) {
     event.preventDefault();
     const text = prompt.trim();
-    if (!text || busy) return;
+    if (!text || busy || opening) return;
     setBusy(true);
     setBusyLabel("正在写这一页，通常要一会儿。");
     setError(null);
+    setOpening(true);
+    setPrompt("");
     let createdId = "";
     try {
       const created = await createProject(text);
       createdId = created.id;
+      setOpening(false);
       showProject(created, { openPreview: false });
-      await refreshList();
+      void refreshList();
       const done = await generateProject(created.id);
       showProject(done, { openPreview: false });
       await refreshList();
     } catch (err) {
+      setOpening(false);
       setError(err instanceof Error ? err.message : "生成失败");
       try {
         if (createdId) showProject(await getProject(createdId), { openPreview: false });
+        else showDashboard();
         await refreshList();
       } catch {
-        /* 列表刷新失败时保留原错误 */
+        if (!createdId) showDashboard();
       }
     } finally {
       setBusy(false);

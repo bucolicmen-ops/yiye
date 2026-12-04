@@ -858,9 +858,10 @@ def projects(request: Request) -> dict:
 def create_project(body: PromptBody, request: Request) -> dict:
     workspace = _workspace(request)
     prompt = _clean(body.prompt, 2000, "先写一句话需求")
+    # Local title only — do not block create on an LLM round-trip.
     project_id = db.create_project(
         workspace["id"],
-        llm.summarize_title(prompt, "project"),
+        llm.quick_title(prompt, "project"),
         prompt,
     )
     _say(project_id, "user", prompt, author="user")
