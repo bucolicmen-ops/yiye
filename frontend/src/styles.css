@@ -902,12 +902,25 @@ button.think-header:disabled {
     background: #fff;
     color: var(--ink);
   }
+  .desktop-only-tools {
+    display: none;
+  }
   .hero h1 { font-size: 32px; }
   .dash-wrap { padding: 8px 16px 48px; }
 }
 
 @media (min-width: 961px) {
   .preview-page { display: none; }
+  /* 宽屏：复制/下载用对话下方文字链，不进版本卡 */
+  .version-card-tools {
+    display: none;
+  }
+  .version-card-content {
+    gap: 0;
+  }
+  .version-card-body {
+    min-height: 56px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

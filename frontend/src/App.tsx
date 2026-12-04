@@ -555,6 +555,22 @@ export function App() {
                 onChange={setInstruction}
                 onSubmit={onIterate}
               />
+              {viewing && (
+                <p className="version-tools desktop-only-tools">
+                  {viewing.share_token && (
+                    <button
+                      type="button"
+                      className="text-btn"
+                      onClick={() => onCopyShare(viewing.share_token || "")}
+                    >
+                      {copiedToken === viewing.share_token ? "已复制分享链接" : "复制分享链接"}
+                    </button>
+                  )}
+                  <a className="text-btn" href={downloadUrl(current.id, viewing.id)}>
+                    下载这一版
+                  </a>
+                </p>
+              )}
             </div>
           </section>
           <section className="preview desktop-preview" aria-label="页面预览">
