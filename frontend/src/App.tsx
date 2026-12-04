@@ -464,32 +464,58 @@ export function App() {
               <h1>工作台</h1>
               <p>写一句话，先并行写出两个版本并打分择优。之后每改一次，对话里再多一个版本。</p>
               <p className="hint">写给谁、要完成什么、有什么偏好，一句话就够。</p>
-              <textarea
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                maxLength={2000}
-                rows={4}
-                aria-label="需求"
-                required
-              />
-              <div className="chips">
-                <p className="chips-label">试试这些</p>
-                <div className="chips-row">
-                  {EXAMPLES.map((example) => (
-                    <button
-                      key={example.label}
-                      type="button"
-                      className={prompt === example.prompt ? "chip on" : "chip"}
-                      onClick={() => setPrompt(example.prompt)}
-                    >
-                      {example.label}
-                    </button>
-                  ))}
+              <div className="hero-box">
+                <textarea
+                  className="hero-input"
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      if (!busy && prompt.trim()) {
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }
+                  }}
+                  maxLength={2000}
+                  rows={4}
+                  aria-label="需求"
+                  placeholder="描述你想做的页面"
+                  required
+                />
+                <div className="hero-bar">
+                  <button
+                    className="composer-send"
+                    type="submit"
+                    disabled={busy || !prompt.trim()}
+                    aria-label={busy ? "正在生成" : "生成页面"}
+                  >
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+                      <path
+                        d="M8 12.5V3.5M4.8 6.6 8 3.4l3.2 3.2"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
                 </div>
               </div>
-              <button className="primary" type="submit" disabled={busy}>
-                {busy ? "正在生成…" : "生成页面"}
-              </button>
+              <div className="chips">
+                <span className="chips-label">试试这些</span>
+                {EXAMPLES.map((example) => (
+                  <button
+                    key={example.label}
+                    type="button"
+                    className={prompt === example.prompt ? "chip on" : "chip"}
+                    onClick={() => setPrompt(example.prompt)}
+                  >
+                    {example.label}
+                  </button>
+                ))}
+              </div>
             </form>
             <section className="dash-list">
               <h2>页面</h2>
