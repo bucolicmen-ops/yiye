@@ -860,13 +860,15 @@ textarea {
   gap: 8px;
   flex: none;
   min-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
 }
 .version-side-tools .text-btn:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
 }
 
-/* PC：悬停居中浮出「查看预览」 */
+/* PC：悬停居中浮出「查看预览」；外侧复制/下载也仅悬停显示 */
 @media (hover: hover) and (pointer: fine) {
   .version-card-action {
     position: absolute;
@@ -885,6 +887,11 @@ textarea {
   }
   .version-card.on .version-card-action {
     display: none;
+  }
+  .version-row:hover .version-side-tools,
+  .version-row:focus-within .version-side-tools {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 .version-tools { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 2px 0; }
