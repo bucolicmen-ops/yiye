@@ -127,6 +127,16 @@ export function App() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [busy, busyLabel]);
 
+  useEffect(() => {
+    if (!current || !viewingId || busy) return;
+    const node = document.getElementById("thread-version-" + viewingId);
+    if (!node) return;
+    const frame = window.requestAnimationFrame(() => {
+      node.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [current?.id, viewingId, busy]);
+
   function showProject(project: Project, options?: { previewVersionId?: string | null; openPreview?: boolean }) {
     const nextView = options?.previewVersionId || focusVersion(project);
     setCurrent(project);
@@ -538,7 +548,11 @@ export function App() {
                     item.kind === "message" &&
                     (item.message.author === "user" || item.message.role === "user");
                   return (
-                    <li key={item.id} className={fromUser ? "row user" : "row agent"}>
+                    <li
+                      key={item.id}
+                      id={item.kind === "version" ? "thread-version-" + item.version.id : undefined}
+                      className={fromUser ? "row user" : "row agent"}
+                    >
                       {item.kind === "message" ? (
                         <MessageView message={item.message} />
                       ) : (
