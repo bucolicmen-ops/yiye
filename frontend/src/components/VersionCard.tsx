@@ -20,6 +20,7 @@ export function VersionCard({
   const matched = version.label.match(/^版本\s*(\d+)[:：]\s*(.*)$/);
   const index = matched?.[1] || "";
   const summary = matched?.[2] || version.label;
+  const shareLabel = copied ? "已复制" : "复制分享链接";
   return (
     <div className="version-row">
       <article className={viewing ? "version-card on" : "version-card"} aria-current={viewing ? "true" : undefined}>
@@ -27,6 +28,16 @@ export function VersionCard({
           <div className="version-card-body">
             <strong>版本 {index || "·"}</strong>
             <span className="version-card-sub">{summary}</span>
+          </div>
+          <div className="version-card-tools">
+            {version.share_token ? (
+              <button type="button" className="version-card-tool" disabled={disabled} onClick={onCopyShare}>
+                {shareLabel}
+              </button>
+            ) : null}
+            <a className="version-card-tool" href={downloadHref}>
+              下载这一版
+            </a>
           </div>
         </div>
         <button
@@ -48,7 +59,7 @@ export function VersionCard({
       <div className="version-side-tools">
         {version.share_token ? (
           <button type="button" className="text-btn" disabled={disabled} onClick={onCopyShare}>
-            {copied ? "已复制" : "复制分享链接"}
+            {shareLabel}
           </button>
         ) : null}
         <a className="text-btn" href={downloadHref}>

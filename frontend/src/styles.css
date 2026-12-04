@@ -756,6 +756,48 @@ textarea {
   line-height: 1;
   vertical-align: middle;
 }
+/* 默认隐藏卡内工具；移动端再打开。PC 用外侧文字链 */
+.version-card-tools {
+  display: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.version-card-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: none;
+}
+.version-card-tool:hover {
+  border-style: solid;
+  border-color: var(--send-muted);
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.55);
+}
+.version-card-tool:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.version-card.on .version-card-tool {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+}
+.version-card.on .version-card-tool:hover {
+  border-style: solid;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
 .version-side-tools {
   display: flex;
   flex-direction: column;
@@ -866,11 +908,14 @@ button.think-header:disabled {
   }
   .version-row {
     max-width: none;
-    gap: 10px;
+    gap: 0;
+  }
+  .version-side-tools {
+    display: none;
   }
   .version-card {
     flex: 1 1 auto;
-    width: auto;
+    width: 100%;
     max-width: none;
     flex-direction: row;
     align-items: center;
@@ -879,10 +924,14 @@ button.think-header:disabled {
   }
   .version-card-content {
     flex: 1 1 auto;
+    gap: 10px;
     padding: 0;
   }
   .version-card-body {
     min-height: 40px;
+  }
+  .version-card-tools {
+    display: flex;
   }
   .version-card-action {
     position: static;
@@ -902,9 +951,6 @@ button.think-header:disabled {
     display: grid;
     background: #fff;
     color: var(--ink);
-  }
-  .version-side-tools {
-    gap: 6px;
   }
   .hero h1 { font-size: 32px; }
   .dash-wrap { padding: 8px 16px 48px; }
