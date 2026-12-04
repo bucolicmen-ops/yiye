@@ -27,9 +27,18 @@ import { VersionCard } from "./components/VersionCard";
 import { repairProjectMessages } from "./repairMessages";
 
 const EXAMPLES = [
-  "我要一个带优先级、截止日、拖拽排序的项目看板",
-  "给一位全栈工程师做个人主页，技能有 React、TypeScript 和 FastAPI",
-  "一个能算房贷月供的计算器，带提前还款对比",
+  {
+    label: "项目看板",
+    prompt: "我要一个带优先级、截止日、拖拽排序的项目看板",
+  },
+  {
+    label: "个人主页",
+    prompt: "给一位全栈工程师做个人主页，技能有 React、TypeScript 和 FastAPI",
+  },
+  {
+    label: "房贷月供",
+    prompt: "一个能算房贷月供的计算器，带提前还款对比",
+  },
 ];
 
 const STATUS: Record<string, string> = {
@@ -97,7 +106,7 @@ export function App() {
   const [config, setConfig] = useState<Config | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [current, setCurrent] = useState<Project | null>(null);
-  const [prompt, setPrompt] = useState(EXAMPLES[0]);
+  const [prompt, setPrompt] = useState(EXAMPLES[0].prompt);
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
@@ -464,11 +473,19 @@ export function App() {
                 required
               />
               <div className="chips">
-                {EXAMPLES.map((example) => (
-                  <button key={example} type="button" className="chip" onClick={() => setPrompt(example)}>
-                    {example}
-                  </button>
-                ))}
+                <p className="chips-label">试试这些</p>
+                <div className="chips-row">
+                  {EXAMPLES.map((example) => (
+                    <button
+                      key={example.label}
+                      type="button"
+                      className={prompt === example.prompt ? "chip on" : "chip"}
+                      onClick={() => setPrompt(example.prompt)}
+                    >
+                      {example.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <button className="primary" type="submit" disabled={busy}>
                 {busy ? "正在生成…" : "生成页面"}
