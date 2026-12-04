@@ -316,6 +316,14 @@ def list_messages(project_id: str) -> list:
         ).fetchall()
 
 
+def update_message(message_id: str, content: str, payload: Optional[str]) -> None:
+    with db() as conn:
+        conn.execute(
+            "UPDATE messages SET content = ?, payload = ? WHERE id = ?",
+            (content, payload, message_id),
+        )
+
+
 def add_version(
     project_id: str,
     label: str,

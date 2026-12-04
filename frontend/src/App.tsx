@@ -24,6 +24,7 @@ import { GlyphBadge } from "./components/GlyphBadge";
 import { MessageView, PendingSteps } from "./components/MessageView";
 import { ProjectMenu } from "./components/ProjectMenu";
 import { VersionCard } from "./components/VersionCard";
+import { repairProjectMessages } from "./repairMessages";
 
 const EXAMPLES = [
   "我要一个带优先级、截止日、拖拽排序的项目看板",
@@ -114,6 +115,7 @@ export function App() {
   const [opening, setOpening] = useState(false);
   const [bootViewing] = useState(() => !!(projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY)));
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const scrollToEndAfterBusy = useRef(false);
 
   useEffect(() => {
     const media = window.matchMedia(NARROW_QUERY);
@@ -130,6 +132,11 @@ export function App() {
 
   useEffect(() => {
     if (!current || !viewingId || busy) return;
+    if (scrollToEndAfterBusy.current) {
+      scrollToEndAfterBusy.current = false;
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      return;
+    }
     const node = document.getElementById("thread-version-" + viewingId);
     if (!node) return;
     const frame = window.requestAnimationFrame(() => {
@@ -140,7 +147,7 @@ export function App() {
 
   function showProject(project: Project, options?: { previewVersionId?: string | null; openPreview?: boolean }) {
     const nextView = options?.previewVersionId || focusVersion(project);
-    setCurrent(project);
+    setCurrent(repairProjectMessages(project));
     setViewingId(nextView);
     sessionStorage.setItem(OPEN_KEY, project.id);
     const shouldPreview = options?.openPreview ?? (narrow && !!versionIdFromUrl());
@@ -272,7 +279,7 @@ export function App() {
     setError(null);
     try {
       const next = await selectVersion(current.id, versionId);
-      setCurrent(next);
+      setCurrent(repairProjectMessages(next));
       setViewingId(versionId);
       await refreshList();
       if (narrow) {
@@ -311,10 +318,11 @@ export function App() {
     setError(null);
     try {
       const done = await iterateProject(current.id, text);
+      scrollToEndAfterBusy.current = true;
       showProject(done, { openPreview: false });
       await refreshList();
     } catch (err) {
-      setCurrent(snapshot);
+      setCurrent(repairProjectMessages(snapshot));
       setInstruction(text);
       setError(err instanceof Error ? err.message : "修改失败");
     } finally {
@@ -377,6 +385,9 @@ export function App() {
 
   const viewing = current?.versions.find((item) => item.id === viewingId) || null;
   const thread = current ? threadOf(current) : [];
+  const latestStepsId = [...thread]
+    .reverse()
+    .find((item) => item.kind === "message" && item.message.kind === "steps")?.id;
   const modeLabel = config?.llm_configured ? config.model || "已配置模型" : "示例模式";
   const showOpenLoading = opening || (!ready && bootViewing);
   const shellViewing = !!current || showOpenLoading;
@@ -566,7 +577,10 @@ export function App() {
                       className={fromUser ? "row user" : "row agent"}
                     >
                       {item.kind === "message" ? (
-                        <MessageView message={item.message} />
+                        <MessageView
+                          message={item.message}
+                          openThink={item.message.kind === "steps" && item.id === latestStepsId}
+                        />
                       ) : (
                         <VersionCard
                           version={item.version}

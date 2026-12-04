@@ -80,23 +80,25 @@ function StepAction({ step }: { step: ThinkStep }) {
 export function ThinkPanel({
   steps,
   live = false,
+  defaultOpen = false,
 }: {
   steps: ThinkStep[];
   live?: boolean;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(live);
+  const [open, setOpen] = useState(live || defaultOpen);
   const [visible, setVisible] = useState(live ? 1 : steps.length);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!live) {
       setVisible(steps.length);
-      setOpen(false);
+      setOpen(defaultOpen);
       return;
     }
     setOpen(true);
     setVisible(1);
-  }, [live, steps.length]);
+  }, [live, steps.length, defaultOpen]);
 
   useEffect(() => {
     if (!live || visible >= steps.length) return;

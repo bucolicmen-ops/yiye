@@ -10,7 +10,13 @@ function isSteps(message: Message): message is Message & { payload: StepsPayload
   return message.kind === "steps" && !!message.payload && "steps" in message.payload;
 }
 
-export function MessageView({ message }: { message: Message }) {
+export function MessageView({
+  message,
+  openThink = false,
+}: {
+  message: Message;
+  openThink?: boolean;
+}) {
   if (isBrief(message)) {
     return (
       <article className="agent mike">
@@ -43,6 +49,7 @@ export function MessageView({ message }: { message: Message }) {
           <span className="agent-role">工程师</span>
         </p>
         <ThinkPanel
+          defaultOpen={openThink}
           steps={message.payload.steps.map((step) => ({
             name: step.name,
             detail: step.detail,

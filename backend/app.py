@@ -438,8 +438,8 @@ def _repair_messages(rows: list) -> list:
             continue
         if item["kind"] == "steps" and _is_stale_iterate_message(item["content"], item["payload"]):
             old_steps = (item["payload"] or {}).get("steps") or []
-            item["content"] = llm.local_revision_note(prev_user)
-            item["payload"] = {
+            content = llm.local_revision_note(prev_user)
+            payload = {
                 "steps": _iterate_steps(
                     prev_user,
                     1,
@@ -448,6 +448,12 @@ def _repair_messages(rows: list) -> list:
                     _score_from_steps(old_steps),
                 )
             }
+            try:
+                db.update_message(item["id"], content, json.dumps(payload, ensure_ascii=False))
+            except Exception:
+                logger.exception("failed to persist repaired steps message %s", item["id"])
+            item["content"] = content
+            item["payload"] = payload
         repaired.append(item)
     return repaired
 
