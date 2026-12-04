@@ -109,6 +109,13 @@ function threadOf(project: Project): ThreadItem[] {
         break;
       }
     }
+    // Keep race siblings in creation order: 版本1 above 版本2
+    while (insertAt < rows.length && rows[insertAt].kind === "version") {
+      const existing = rows[insertAt];
+      if (existing.kind !== "version") break;
+      if (existing.version.created_at > version.created_at) break;
+      insertAt += 1;
+    }
     rows.splice(insertAt, 0, { kind: "version", id: version.id, version });
   }
   return rows;
