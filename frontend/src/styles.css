@@ -343,19 +343,6 @@ textarea {
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-preview);
 }
-.preview-bar {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line-soft);
-}
-.preview-bar-tools {
-  margin: 0;
-}
 .preview-stage {
   flex: 1 1 auto;
   min-width: 0;
@@ -363,6 +350,7 @@ textarea {
   display: flex;
   overflow: hidden;
   background: var(--surface);
+  border-radius: inherit;
 }
 .preview iframe,
 .preview-stage iframe {
@@ -370,6 +358,7 @@ textarea {
   width: 100%;
   height: 100%;
   border: 0;
+  border-radius: inherit;
   background: var(--surface);
 }
 .empty-preview {
@@ -682,11 +671,20 @@ textarea {
 }
 .composer-send svg { display: block; }
 
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+}
 .version-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(100%, 320px);
+  flex: 0 1 220px;
+  width: 220px;
+  max-width: 220px;
   text-align: left;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -704,7 +702,7 @@ textarea {
 .version-card-content {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   padding: 12px 14px;
   min-width: 0;
 }
@@ -713,7 +711,7 @@ textarea {
   flex-direction: column;
   gap: 4px;
   justify-content: center;
-  min-height: 40px;
+  min-height: 56px;
 }
 .version-card-body strong {
   font-size: 13px;
@@ -758,10 +756,18 @@ textarea {
   line-height: 1;
   vertical-align: middle;
 }
-.version-card-tools {
+.version-side-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   gap: 8px;
+  flex: none;
+  min-width: 0;
+}
+.version-side-tools .text-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* PC：悬停居中浮出「查看预览」 */
@@ -784,42 +790,6 @@ textarea {
   .version-card.on .version-card-action {
     display: none;
   }
-}
-.version-card-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  text-decoration: none;
-  box-shadow: none;
-}
-.version-card-tool:hover {
-  border-style: solid;
-  border-color: var(--send-muted);
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0.55);
-}
-.version-card-tool:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.version-card.on .version-card-tool {
-  border-color: rgba(255, 255, 255, 0.55);
-  background: transparent;
-  color: rgba(255, 255, 255, 0.88);
-}
-.version-card.on .version-card-tool:hover {
-  border-style: solid;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
 }
 .version-tools { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 2px 0; }
 .text-btn {
@@ -894,8 +864,13 @@ button.think-header:disabled {
   .workspace.chat-only .desktop-preview {
     display: none;
   }
+  .version-row {
+    max-width: none;
+    gap: 10px;
+  }
   .version-card {
-    width: 100%;
+    flex: 1 1 auto;
+    width: auto;
     max-width: none;
     flex-direction: row;
     align-items: center;
@@ -905,6 +880,9 @@ button.think-header:disabled {
   .version-card-content {
     flex: 1 1 auto;
     padding: 0;
+  }
+  .version-card-body {
+    min-height: 40px;
   }
   .version-card-action {
     position: static;
@@ -925,8 +903,8 @@ button.think-header:disabled {
     background: #fff;
     color: var(--ink);
   }
-  .desktop-only-tools {
-    display: none;
+  .version-side-tools {
+    gap: 6px;
   }
   .hero h1 { font-size: 32px; }
   .dash-wrap { padding: 8px 16px 48px; }
@@ -934,16 +912,6 @@ button.think-header:disabled {
 
 @media (min-width: 961px) {
   .preview-page { display: none; }
-  /* 宽屏：复制/下载用对话下方文字链，不进版本卡 */
-  .version-card-tools {
-    display: none;
-  }
-  .version-card-content {
-    gap: 0;
-  }
-  .version-card-body {
-    min-height: 56px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
