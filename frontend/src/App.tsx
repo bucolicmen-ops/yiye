@@ -1,0 +1,509 @@
+import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  Config,
+  Message,
+  Project,
+  ProjectSummary,
+  Version,
+  createProject,
+  deleteProject,
+  downloadUrl,
+  ensureWorkspace,
+  generateProject,
+  getConfig,
+  getProject,
+  iterateProject,
+  listProjects,
+  renameProject,
+  selectVersion,
+  shareUrl,
+} from "./api";
+import { Composer } from "./components/Composer";
+import { Frame } from "./components/Frame";
+import { GlyphBadge } from "./components/GlyphBadge";
+import { MessageView, PendingSteps } from "./components/MessageView";
+import { ProjectMenu } from "./components/ProjectMenu";
+import { VersionCard } from "./components/VersionCard";
+
+const EXAMPLES = [
+  "我要一个带优先级、截止日、拖拽排序的项目看板",
+  "给一位全栈工程师做个人主页，技能有 React、TypeScript 和 FastAPI",
+  "一个能算房贷月供的计算器，带提前还款对比",
+];
+
+const STATUS: Record<string, string> = {
+  draft: "草稿",
+  generating: "生成中",
+  ready: "可用",
+  failed: "失败",
+};
+
+const OPEN_KEY = "yiye_open_project";
+
+function focusVersion(project: Project): string | null {
+  return project.active_version_id || project.versions[project.versions.length - 1]?.id || null;
+}
+
+function projectIdFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("p");
+}
+
+function writeProjectUrl(id: string | null) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("p", id);
+  else url.searchParams.delete("p");
+  const next = url.pathname + url.search + url.hash;
+  const current = window.location.pathname + window.location.search + window.location.hash;
+  if (next !== current) window.history.replaceState(null, "", next);
+}
+
+type ThreadItem =
+  | { kind: "message"; id: string; message: Message }
+  | { kind: "version"; id: string; version: Version };
+
+function threadOf(project: Project): ThreadItem[] {
+  const rows: ThreadItem[] = project.messages.map((message) => ({
+    kind: "message",
+    id: message.id,
+    message,
+  }));
+  for (const version of project.versions) {
+    let insertAt = rows.length;
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+      if (row.kind !== "message") continue;
+      const message = row.message;
+      const fromUser = message.author === "user" || message.role === "user";
+      if (fromUser || message.kind === "brief") continue;
+      if (message.created_at >= version.created_at) {
+        insertAt = index + 1;
+        break;
+      }
+    }
+    rows.splice(insertAt, 0, { kind: "version", id: version.id, version });
+  }
+  return rows;
+}
+
+export function App() {
+  const [config, setConfig] = useState<Config | null>(null);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [current, setCurrent] = useState<Project | null>(null);
+  const [prompt, setPrompt] = useState(EXAMPLES[0]);
+  const [instruction, setInstruction] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [ready, setReady] = useState(false);
+  const [bootViewing] = useState(() => !!(projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY)));
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!busy) return;
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [busy, busyLabel]);
+
+  function showProject(project: Project) {
+    setCurrent(project);
+    setViewingId(focusVersion(project));
+    sessionStorage.setItem(OPEN_KEY, project.id);
+    writeProjectUrl(project.id);
+  }
+
+  function showDashboard() {
+    setCurrent(null);
+    setViewingId(null);
+    setError(null);
+    sessionStorage.removeItem(OPEN_KEY);
+    writeProjectUrl(null);
+  }
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        await ensureWorkspace();
+        const [nextConfig, nextProjects] = await Promise.all([getConfig(), listProjects()]);
+        if (!alive) return;
+        setConfig(nextConfig);
+        setProjects(nextProjects);
+        const saved = projectIdFromUrl() || sessionStorage.getItem(OPEN_KEY);
+        if (saved) {
+          try {
+            const opened = await getProject(saved);
+            if (!alive) return;
+            setCurrent(opened);
+            setViewingId(focusVersion(opened));
+            sessionStorage.setItem(OPEN_KEY, opened.id);
+            writeProjectUrl(opened.id);
+          } catch {
+            if (!alive) return;
+            sessionStorage.removeItem(OPEN_KEY);
+            writeProjectUrl(null);
+          }
+        }
+      } catch (err) {
+        if (alive) setError(err instanceof Error ? err.message : "页面没有打开");
+      } finally {
+        if (alive) setReady(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function refreshList() {
+    setProjects(await listProjects());
+  }
+
+  async function openProject(id: string) {
+    setError(null);
+    try {
+      showProject(await getProject(id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "这一页没有打开");
+    }
+  }
+
+  async function onCreate(event: FormEvent) {
+    event.preventDefault();
+    const text = prompt.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setBusyLabel("正在写这一页，通常要一会儿。");
+    setError(null);
+    let createdId = "";
+    try {
+      const created = await createProject(text);
+      createdId = created.id;
+      showProject(created);
+      await refreshList();
+      const done = await generateProject(created.id);
+      showProject(done);
+      await refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "生成失败");
+      try {
+        if (createdId) showProject(await getProject(createdId));
+        await refreshList();
+      } catch {
+        /* 列表刷新失败时保留原错误 */
+      }
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  }
+
+  async function onSelect(versionId: string) {
+    if (!current || busy) return;
+    setBusy(true);
+    setBusyLabel("");
+    setError(null);
+    try {
+      const next = await selectVersion(current.id, versionId);
+      setCurrent(next);
+      setViewingId(versionId);
+      await refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "选用失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onIterate(event: FormEvent) {
+    event.preventDefault();
+    if (!current || busy) return;
+    const text = instruction.trim();
+    if (!text) return;
+    setBusy(true);
+    setBusyLabel("正在按修改意见重做这一页。");
+    setError(null);
+    try {
+      const done = await iterateProject(current.id, text);
+      showProject(done);
+      setInstruction("");
+      await refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "修改失败");
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  }
+
+  async function onCopyShare(token: string) {
+    try {
+      await navigator.clipboard.writeText(shareUrl(token));
+      setCopiedToken(token);
+    } catch {
+      setCopiedToken(null);
+      setError("没有复制成功，可以打开分享页，从地址栏复制。");
+    }
+  }
+
+  function startRename(item: ProjectSummary) {
+    setMenuId(null);
+    setRenamingId(item.id);
+    setRenameDraft(item.title);
+  }
+
+  async function saveRename(id: string) {
+    const title = renameDraft.trim();
+    if (!title) {
+      setError("先写一个标题");
+      return;
+    }
+    setError(null);
+    try {
+      await renameProject(id, title);
+      setRenamingId(null);
+      setRenameDraft("");
+      await refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "重命名失败");
+    }
+  }
+
+  async function onDeleteProject(id: string) {
+    setMenuId(null);
+    if (!window.confirm("删除这一页？版本也会一起去掉。")) return;
+    setError(null);
+    try {
+      await deleteProject(id);
+      if (sessionStorage.getItem(OPEN_KEY) === id || projectIdFromUrl() === id) {
+        sessionStorage.removeItem(OPEN_KEY);
+        writeProjectUrl(null);
+        setCurrent(null);
+        setViewingId(null);
+      }
+      await refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "删除失败");
+    }
+  }
+
+  const viewing = current?.versions.find((item) => item.id === viewingId) || null;
+  const thread = current ? threadOf(current) : [];
+  const modeLabel = config?.llm_configured ? config.model || "已配置模型" : "示例模式";
+  const shellViewing = !!current || (!ready && bootViewing);
+
+  return (
+    <div className={shellViewing ? "shell viewing" : "shell"} aria-busy={!ready}>
+      <header className="top">
+        <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
+          <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
+            页
+          </GlyphBadge>
+          <div>
+            <strong>一页</strong>
+            <p>工作台</p>
+          </div>
+        </button>
+        <span className={config?.llm_configured ? "pill on" : "pill"}>{modeLabel}</span>
+      </header>
+      {!ready && bootViewing && (
+        <main className="workspace" aria-busy="true">
+          <section className="chat" aria-label="对话">
+            <div className="chat-scroll">
+              <div className="boot-loading">
+                <span className="boot-spinner" aria-hidden="true" />
+                正在打开工作台…
+              </div>
+            </div>
+          </section>
+          <section className="preview" aria-label="页面预览">
+            <div className="empty-preview">
+              <div className="boot-loading">
+                <span className="boot-spinner" aria-hidden="true" />
+                加载预览…
+              </div>
+            </div>
+          </section>
+        </main>
+      )}
+      {ready && !current && (
+        <main className="dashboard" aria-busy={busy}>
+          <p className="sr" aria-live="polite">
+            {busy ? "正在生成，请稍等。" : error || ""}
+          </p>
+          {error && (
+            <p className="banner" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="dash-wrap">
+            <form className="hero" onSubmit={onCreate}>
+              <h1>工作台</h1>
+              <p>写一句话，右边出现一个能点的页面。之后每改一次，对话里多一个版本。</p>
+              <p className="hint">写给谁、要完成什么、有什么偏好，一句话就够。</p>
+              <textarea
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                maxLength={2000}
+                rows={4}
+                aria-label="需求"
+                required
+              />
+              <div className="chips">
+                {EXAMPLES.map((example) => (
+                  <button key={example} type="button" className="chip" onClick={() => setPrompt(example)}>
+                    {example}
+                  </button>
+                ))}
+              </div>
+              <button className="primary" type="submit" disabled={busy}>
+                {busy ? "正在生成…" : "生成页面"}
+              </button>
+            </form>
+            <section className="dash-list">
+              <h2>页面</h2>
+              {!!projects.length && (
+                <ul>
+                  {projects.map((item) => (
+                    <li key={item.id} className="project-row">
+                      {renamingId === item.id ? (
+                        <form
+                          className="project rename"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void saveRename(item.id);
+                          }}
+                        >
+                          <input
+                            value={renameDraft}
+                            onChange={(event) => setRenameDraft(event.target.value)}
+                            maxLength={40}
+                            aria-label="新标题"
+                            autoFocus
+                            onKeyDown={(event) => {
+                              if (event.key === "Escape") {
+                                setRenamingId(null);
+                                setRenameDraft("");
+                              }
+                            }}
+                          />
+                          <button type="submit" className="text-btn">
+                            保存
+                          </button>
+                          <button
+                            type="button"
+                            className="text-btn"
+                            onClick={() => {
+                              setRenamingId(null);
+                              setRenameDraft("");
+                            }}
+                          >
+                            取消
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="project">
+                          <button type="button" className="project-open" onClick={() => openProject(item.id)}>
+                            <span>{item.title}</span>
+                          </button>
+                          <ProjectMenu
+                            open={menuId === item.id}
+                            onToggle={() => setMenuId(menuId === item.id ? null : item.id)}
+                            onClose={() => setMenuId(null)}
+                            onRename={() => startRename(item)}
+                            onDelete={() => void onDeleteProject(item.id)}
+                          />
+                          <small>{STATUS[item.status] || item.status}</small>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!projects.length && <p className="muted">还没有页面。</p>}
+              <p className="footnote">页面保存在这台浏览器对应的工作区里，刷新之后还在。</p>
+            </section>
+          </div>
+        </main>
+      )}
+      {ready && current && (
+        <main className="workspace" aria-busy={busy}>
+          <p className="sr" aria-live="polite">
+            {busy ? "正在生成，请稍等。" : error || ""}
+          </p>
+          <section className="chat" aria-label="对话">
+            <div className="chat-scroll">
+              {error && (
+                <p className="banner" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="chat-head">
+                <h1>{current.title}</h1>
+              </div>
+              {current.error && <p className="banner">{current.error}</p>}
+              <ol className="transcript">
+                {thread.map((item) => {
+                  const fromUser =
+                    item.kind === "message" &&
+                    (item.message.author === "user" || item.message.role === "user");
+                  return (
+                    <li key={item.id} className={fromUser ? "row user" : "row agent"}>
+                      {item.kind === "message" ? (
+                        <MessageView message={item.message} />
+                      ) : (
+                        <VersionCard
+                          version={item.version}
+                          viewing={item.version.id === viewingId}
+                          disabled={busy}
+                          onView={() => onSelect(item.version.id)}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {busy && busyLabel && <PendingSteps label={busyLabel} />}
+              <div ref={chatEndRef} />
+            </div>
+            {viewing && (
+              <div className="chat-dock">
+                <Composer
+                  value={instruction}
+                  busy={busy}
+                  onChange={setInstruction}
+                  onSubmit={onIterate}
+                />
+                <p className="version-tools">
+                  {viewing.share_token && (
+                    <button
+                      type="button"
+                      className="text-btn"
+                      onClick={() => onCopyShare(viewing.share_token || "")}
+                    >
+                      {copiedToken === viewing.share_token ? "已复制分享链接" : "复制分享链接"}
+                    </button>
+                  )}
+                  <a className="text-btn" href={downloadUrl(current.id, viewing.id)}>
+                    下载这一版
+                  </a>
+                </p>
+              </div>
+            )}
+          </section>
+          <section className="preview" aria-label="页面预览">
+            {viewing && <Frame projectId={current.id} version={viewing} />}
+            {!viewing && (
+              <div className="empty-preview">
+                <p>页面会出现在这里。</p>
+              </div>
+            )}
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>房贷月供</title>
+<style>
+  :root { --accent: @@ACCENT@@; --bg: #f4f0e6; --ink: #1c1915; --card: #fffdf8; --line: #e3d9c8; --muted: #6f675c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.03em; }
+  .brief { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+  input, button { font: inherit; }
+  input { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); color: var(--ink); }
+  .actions { display: flex; gap: 8px; align-items: end; }
+  button { background: var(--accent); color: white; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .result { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .result article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .result strong { display: block; font-size: 22px; margin-top: 4px; }
+  .warn { color: #9f1239; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; background: var(--card); font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); text-align: right; padding: 8px; }
+  th:first-child, td:first-child { text-align: left; }
+  body.compact .result strong { font-size: 18px; }
+  @media (max-width: 700px) { form, .result { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="@@DENSITY@@">
+<main>
+  <h1>房贷月供</h1>
+  <p class="brief">@@PROMPT@@</p>
+  <form id="loan">
+    <label>贷款本金（元）<input id="principal" type="number" min="1" step="1000" value="1000000" required></label>
+    <label>年利率（%）<input id="annual" type="number" min="0" max="30" step="0.01" value="3.1" required></label>
+    <label>年限<input id="years" type="number" min="1" max="40" step="1" value="30" required></label>
+    <label>每月额外还款（元）<input id="extra" type="number" min="0" step="100" value="0" required></label>
+    <div class="actions">
+      <button type="submit">计算</button>
+      <button type="button" class="ghost" id="sample">填入示例</button>
+    </div>
+  </form>
+  <div class="result" id="result" hidden>
+    <article><span>等额本息月供</span><strong id="base"></strong></article>
+    <article><span>原计划总利息</span><strong id="interest"></strong></article>
+    <article><span>提前还款后</span><strong id="saved"></strong><p id="faster"></p></article>
+  </div>
+  <p class="warn" id="warn" hidden></p>
+  <div id="table"></div>
+</main>
+<script>
+(function () {
+  var KEY = "@@STORAGE_KEY@@";
+  var EXTRA = "@@EXTRA@@" === "1";
+  function money(value) { return "¥" + Math.round(value).toLocaleString("zh-CN"); }
+  function read() {
+    return {
+      principal: Number(document.getElementById("principal").value),
+      annual: Number(document.getElementById("annual").value),
+      years: Number(document.getElementById("years").value),
+      extra: Number(document.getElementById("extra").value) || 0
+    };
+  }
+  function simulate(principal, annual, years, extra) {
+    var months = Math.round(years * 12);
+    var rate = annual / 100 / 12;
+    var base = rate === 0 ? principal / months : principal * rate * Math.pow(1 + rate, months) / (Math.pow(1 + rate, months) - 1);
+    var balance = principal;
+    var interest = 0;
+    var rows = [];
+    var guard = 0;
+    while (balance > 0.5 && guard < months + 600) {
+      var interestPart = rate === 0 ? 0 : balance * rate;
+      var pay = base + extra;
+      if (pay <= interestPart + 0.01) return { ok: false, base: base };
+      var principalPart = Math.min(pay - interestPart, balance);
+      balance -= principalPart;
+      interest += interestPart;
+      rows.push({ month: guard + 1, pay: principalPart + interestPart, interest: interestPart, principal: principalPart, balance: Math.max(balance, 0) });
+      guard += 1;
+    }
+    return { ok: true, base: base, interest: interest, months: rows.length, rows: rows };
+  }
+  function show(input) {
+    var plain = simulate(input.principal, input.annual, input.years, 0);
+    var fast = simulate(input.principal, input.annual, input.years, input.extra);
+    var warn = document.getElementById("warn");
+    var result = document.getElementById("result");
+    var table = document.getElementById("table");
+    table.innerHTML = "";
+    if (!plain.ok || !fast.ok || !(input.principal > 0) || !(input.years > 0)) {
+      result.hidden = true;
+      warn.hidden = false;
+      warn.textContent = "这组数字还不了款。请提高月供，或降低利率。";
+      return;
+    }
+    warn.hidden = true;
+    result.hidden = false;
+    document.getElementById("base").textContent = money(plain.base);
+    document.getElementById("interest").textContent = money(plain.interest);
+    var saved = Math.max(plain.interest - fast.interest, 0);
+    document.getElementById("saved").textContent = input.extra > 0 ? "省 " + money(saved) : "未提前还款";
+    document.getElementById("faster").textContent = input.extra > 0 ? ("共 " + fast.months + " 期，比原来少 " + (plain.months - fast.months) + " 期") : ("共 " + plain.months + " 期");
+    if (EXTRA) {
+      var rows = (input.extra > 0 ? fast.rows : plain.rows).slice(0, 12);
+      var html = "<table><thead><tr><th>期数</th><th>还款</th><th>利息</th><th>本金</th><th>剩余</th></tr></thead><tbody>";
+      rows.forEach(function (row) {
+        html += "<tr><td>" + row.month + "</td><td>" + money(row.pay) + "</td><td>" + money(row.interest) + "</td><td>" + money(row.principal) + "</td><td>" + money(row.balance) + "</td></tr>";
+      });
+      html += "</tbody></table>";
+      table.innerHTML = html;
+    }
+  }
+  function persist() {
+    var input = read();
+    localStorage.setItem(KEY, JSON.stringify(input));
+    show(input);
+  }
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "");
+    if (saved && saved.principal) {
+      document.getElementById("principal").value = saved.principal;
+      document.getElementById("annual").value = saved.annual;
+      document.getElementById("years").value = saved.years;
+      document.getElementById("extra").value = saved.extra || 0;
+    }
+  } catch (e) {}
+  document.getElementById("loan").addEventListener("submit", function (event) {
+    event.preventDefault();
+    persist();
+  });
+  document.getElementById("sample").addEventListener("click", function () {
+    document.getElementById("principal").value = "1000000";
+    document.getElementById("annual").value = "3.1";
+    document.getElementById("years").value = "30";
+    document.getElementById("extra").value = "2000";
+    persist();
+  });
+  ["principal", "annual", "years", "extra"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", persist);
+  });
+  persist();
+})();
+</script>
+</body>
+</html>

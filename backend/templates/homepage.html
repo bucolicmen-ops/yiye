@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人主页</title>
+<style>
+  :root { --accent: @@ACCENT@@; --bg: #f4f0e6; --ink: #1c1915; --card: #fffdf8; --line: #e3d9c8; --muted: #6f675c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif; background: var(--bg); color: var(--ink); }
+  .wrap { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+  form { padding: 22px; border-right: 1px solid var(--line); background: var(--card); }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  .brief { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; color: var(--ink); }
+  textarea { min-height: 88px; resize: vertical; }
+  .stage { padding: 28px; }
+  .poster { text-align: center; padding: 36px 16px; }
+  body.compact .poster { display: none; }
+  body.comfortable .sheet { display: none; }
+  .poster h2 { font-size: 40px; margin: 0; letter-spacing: -0.04em; }
+  .poster .role { color: var(--accent); margin: 8px 0 18px; }
+  .pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .pills span, .skills span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--card); }
+  .sheet { max-width: 680px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .sheet h2 { margin: 0; font-size: 32px; }
+  .skills { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .contact { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } form { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body class="@@DENSITY@@">
+<div class="wrap">
+  <form id="editor">
+    <h1>个人主页</h1>
+    <p class="brief">@@PROMPT@@</p>
+    <label for="name">姓名</label>
+    <input id="name" maxlength="40" placeholder="姓名" autocomplete="off">
+    <label for="role">一句话介绍</label>
+    <input id="role" maxlength="80" placeholder="做产品的工程师" autocomplete="off">
+    <label for="skills">技能，用逗号分开</label>
+    <input id="skills" maxlength="120" placeholder="React，TypeScript，FastAPI" autocomplete="off">
+    <label for="city">城市</label>
+    <input id="city" maxlength="40" placeholder="深圳" autocomplete="off">
+    <label for="email">联系方式</label>
+    <input id="email" maxlength="80" placeholder="you@example.com" autocomplete="off">
+    <label for="bio">简介</label>
+    <textarea id="bio" maxlength="400" placeholder="写一段别人能读完的介绍"></textarea>
+  </form>
+  <div class="stage">
+    <div class="poster" id="poster">
+      <h2 id="poster-name">你的名字</h2>
+      <p class="role" id="poster-role">一句话介绍</p>
+      <div class="pills" id="poster-skills"></div>
+      <p id="poster-bio"></p>
+    </div>
+    <article class="sheet" id="sheet">
+      <h2 id="sheet-name">你的名字</h2>
+      <p class="role" id="sheet-role">一句话介绍</p>
+      <div class="skills" id="sheet-skills"></div>
+      <p id="sheet-bio"></p>
+      <div class="contact" id="contact" hidden>
+        <p id="c-city"></p>
+        <p id="c-email"></p>
+      </div>
+    </article>
+  </div>
+</div>
+<script>
+(function () {
+  var KEY = "@@STORAGE_KEY@@";
+  var EXTRA = "@@EXTRA@@" === "1";
+  var fields = ["name", "role", "skills", "email", "city", "bio"];
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "") || {}; }
+    catch (e) { return {}; }
+  }
+  var data = load();
+  function skillList() {
+    return (data.skills || "").split(/[,，]/).map(function (item) { return item.trim(); }).filter(Boolean);
+  }
+  function fill(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+  function pills(id) {
+    var box = document.getElementById(id);
+    box.innerHTML = "";
+    skillList().forEach(function (skill) {
+      var span = document.createElement("span");
+      span.textContent = skill;
+      box.appendChild(span);
+    });
+  }
+  function render() {
+    fill("poster-name", data.name || "你的名字");
+    fill("sheet-name", data.name || "你的名字");
+    fill("poster-role", data.role || "一句话介绍");
+    fill("sheet-role", data.role || "一句话介绍");
+    fill("poster-bio", data.bio || "");
+    fill("sheet-bio", data.bio || "");
+    pills("poster-skills");
+    pills("sheet-skills");
+    var contact = document.getElementById("contact");
+    if (EXTRA && (data.city || data.email)) {
+      contact.hidden = false;
+      fill("c-city", data.city || "");
+      fill("c-email", data.email || "");
+    } else {
+      contact.hidden = true;
+    }
+  }
+  fields.forEach(function (id) {
+    var el = document.getElementById(id);
+    if (data[id]) el.value = data[id];
+    el.addEventListener("input", function () {
+      data[id] = el.value;
+      localStorage.setItem(KEY, JSON.stringify(data));
+      render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

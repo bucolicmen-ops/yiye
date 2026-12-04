@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目看板</title>
+<style>
+  :root { --accent: @@ACCENT@@; --bg: #f4f0e6; --ink: #1c1915; --card: #fffdf8; --line: #e3d9c8; --muted: #6f675c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--ink); }
+  body.comfortable { --gap: 14px; --pad: 14px; }
+  body.compact { --gap: 8px; --pad: 8px; }
+  header { padding: 20px 22px 8px; border: 0; box-shadow: none; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.03em; }
+  .brief { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .stats { margin: 8px 0 0; font-size: 13px; color: var(--accent); }
+  form.add { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 22px 14px; }
+  input, select, button { font: inherit; }
+  input, select { background: var(--card); border: 0; border-radius: 8px; padding: 8px 10px; color: var(--ink); }
+  input[type="text"] { flex: 1 1 180px; }
+  button { background: var(--accent); color: white; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); padding: 0 22px 28px; }
+  section.col { background: rgba(255,255,255,0.45); border: 1px dashed var(--line); border-radius: 12px; min-height: 220px; padding: var(--pad); }
+  section.col h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: grab; }
+  .card strong { display: block; font-size: 14px; }
+  .meta, .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .tag { font-size: 12px; border-radius: 999px; padding: 2px 8px; background: #f3efe6; }
+  .tag.high { background: #fde8e4; color: #9a3412; }
+  .tag.mid { background: #fef3c7; color: #92400e; }
+  .tag.low { background: #e7f5ef; color: #0f6e56; }
+  .empty { color: var(--muted); font-size: 12px; }
+  @media (max-width: 800px) { .board { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="@@DENSITY@@">
+<header>
+  <h1>项目看板</h1>
+  <p class="brief">@@PROMPT@@</p>
+  <p class="stats" id="stats" hidden></p>
+</header>
+<form class="add" id="add">
+  <input id="title" type="text" maxlength="80" placeholder="要做的事" required>
+  <select id="priority" aria-label="优先级">
+    <option value="高">高</option>
+    <option value="中" selected>中</option>
+    <option value="低">低</option>
+  </select>
+  <input id="due" type="date" aria-label="截止日">
+  <button type="submit">添加</button>
+</form>
+<div class="board" id="board"></div>
+<script>
+(function () {
+  var KEY = "@@STORAGE_KEY@@";
+  var EXTRA = "@@EXTRA@@" === "1";
+  var COLS = [["todo", "待处理"], ["doing", "进行中"], ["done", "完成"]];
+  var NEXT = { todo: "doing", doing: "done", done: "done" };
+  var PREV = { todo: "todo", doing: "todo", done: "doing" };
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { cards: [
+      { id: uid(), title: "把需求写成一句话", priority: "中", due: "", col: "todo" },
+      { id: uid(), title: "选一版更好用的页面", priority: "高", due: "", col: "doing" }
+    ] };
+  }
+  var state = load();
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function tagClass(priority) {
+    if (priority === "高") return "tag high";
+    if (priority === "低") return "tag low";
+    return "tag mid";
+  }
+  function moveBtn(card, col, label) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ghost";
+    btn.textContent = label;
+    btn.addEventListener("click", function () {
+      card.col = col;
+      save();
+      render();
+    });
+    return btn;
+  }
+  function render() {
+    var board = document.getElementById("board");
+    board.innerHTML = "";
+    if (EXTRA) {
+      var stats = document.getElementById("stats");
+      var open = state.cards.filter(function (card) { return card.col !== "done"; }).length;
+      stats.hidden = false;
+      stats.textContent = "未完成 " + open + " · 全部 " + state.cards.length;
+    }
+    COLS.forEach(function (pair) {
+      var col = pair[0];
+      var section = document.createElement("section");
+      section.className = "col";
+      var heading = document.createElement("h2");
+      heading.textContent = pair[1];
+      section.appendChild(heading);
+      var cards = state.cards.filter(function (card) { return card.col === col; });
+      if (!cards.length) {
+        var empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "@@EMPTY_HINT@@";
+        section.appendChild(empty);
+      }
+      cards.forEach(function (card) {
+        var el = document.createElement("article");
+        el.className = "card";
+        @@DRAG_CARD@@
+        var title = document.createElement("strong");
+        title.textContent = card.title;
+        el.appendChild(title);
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        var pri = document.createElement("span");
+        pri.className = tagClass(card.priority);
+        pri.textContent = card.priority;
+        meta.appendChild(pri);
+        if (card.due) {
+          var due = document.createElement("span");
+          due.className = "tag";
+          due.textContent = card.due;
+          meta.appendChild(due);
+        }
+        el.appendChild(meta);
+        var row = document.createElement("div");
+        row.className = "row";
+        if (col !== "todo") row.appendChild(moveBtn(card, PREV[col], "左移"));
+        if (col !== "done") row.appendChild(moveBtn(card, NEXT[col], "右移"));
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "ghost";
+        del.textContent = "删除";
+        del.addEventListener("click", function () {
+          state.cards = state.cards.filter(function (item) { return item.id !== card.id; });
+          save();
+          render();
+        });
+        row.appendChild(del);
+        el.appendChild(row);
+        section.appendChild(el);
+      });
+      @@DRAG_COLUMN@@
+      board.appendChild(section);
+    });
+  }
+  document.getElementById("add").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var title = document.getElementById("title");
+    var text = title.value.trim();
+    if (!text) return;
+    state.cards.push({
+      id: uid(),
+      title: text,
+      priority: document.getElementById("priority").value,
+      due: document.getElementById("due").value,
+      col: "todo"
+    });
+    title.value = "";
+    save();
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

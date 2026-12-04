@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@TITLE@@</title>
+<style>
+  :root { --accent: @@ACCENT@@; --bg: #f4f0e6; --ink: #1c1915; --card: #fffdf8; --line: #e3d9c8; --muted: #6f675c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 720px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.03em; }
+  .brief, .progress { color: var(--muted); }
+  label { display: block; margin: 16px 0 6px; font-size: 12px; color: var(--muted); }
+  textarea, input, button { font: inherit; }
+  textarea, input[type="text"] { width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 10px; color: var(--ink); }
+  textarea { min-height: 80px; }
+  .add { display: flex; gap: 8px; }
+  button { background: var(--accent); color: white; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+  li.done span { text-decoration: line-through; color: var(--muted); }
+  li span { flex: 1; }
+  body.compact main { max-width: 560px; }
+</style>
+</head>
+<body class="@@DENSITY@@">
+<main>
+  <h1>@@TITLE@@</h1>
+  <p class="brief">@@PROMPT@@</p>
+  <p class="progress" id="progress" hidden></p>
+  <label for="goal">这页要完成的事</label>
+  <textarea id="goal" maxlength="240" placeholder="把目标写成一句能核对的话"></textarea>
+  <label for="step">步骤</label>
+  <form class="add" id="add">
+    <input id="step" type="text" maxlength="80" placeholder="加一步">
+    <button type="submit">添加</button>
+  </form>
+  <ul id="steps"></ul>
+  <label for="note">备注</label>
+  <textarea id="note" maxlength="600" placeholder="刷新之后，这些字还在"></textarea>
+</main>
+<script>
+(function () {
+  var KEY = "@@STORAGE_KEY@@";
+  var EXTRA = "@@EXTRA@@" === "1";
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "") || { goal: "", note: "", steps: [] }; }
+    catch (e) { return { goal: "", note: "", steps: [] }; }
+  }
+  var state = load();
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function render() {
+    document.getElementById("goal").value = state.goal || "";
+    document.getElementById("note").value = state.note || "";
+    var list = document.getElementById("steps");
+    list.innerHTML = "";
+    state.steps.forEach(function (step, index) {
+      var item = document.createElement("li");
+      if (step.done) item.className = "done";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !!step.done;
+      box.addEventListener("change", function () {
+        state.steps[index].done = box.checked;
+        save();
+        render();
+      });
+      var text = document.createElement("span");
+      text.textContent = step.text;
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "ghost";
+      del.textContent = "删除";
+      del.addEventListener("click", function () {
+        state.steps.splice(index, 1);
+        save();
+        render();
+      });
+      item.appendChild(box);
+      item.appendChild(text);
+      item.appendChild(del);
+      list.appendChild(item);
+    });
+    var progress = document.getElementById("progress");
+    if (EXTRA) {
+      var done = state.steps.filter(function (step) { return step.done; }).length;
+      var total = state.steps.length;
+      progress.hidden = false;
+      progress.textContent = total ? ("完成 " + done + " / " + total) : "还没有步骤";
+    }
+  }
+  document.getElementById("goal").addEventListener("input", function (event) {
+    state.goal = event.target.value;
+    save();
+  });
+  document.getElementById("note").addEventListener("input", function (event) {
+    state.note = event.target.value;
+    save();
+  });
+  document.getElementById("add").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var input = document.getElementById("step");
+    var text = input.value.trim();
+    if (!text) return;
+    state.steps.push({ text: text, done: false });
+    input.value = "";
+    save();
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
