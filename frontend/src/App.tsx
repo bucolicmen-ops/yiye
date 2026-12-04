@@ -75,7 +75,11 @@ function versionIdFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get("v");
 }
 
-function writeProjectUrl(id: string | null, versionId: string | null = null) {
+function writeProjectUrl(
+  id: string | null,
+  versionId: string | null = null,
+  mode: "push" | "replace" = "replace",
+) {
   const url = new URL(window.location.href);
   if (id) url.searchParams.set("p", id);
   else url.searchParams.delete("p");
@@ -83,7 +87,9 @@ function writeProjectUrl(id: string | null, versionId: string | null = null) {
   else url.searchParams.delete("v");
   const next = url.pathname + url.search + url.hash;
   const current = window.location.pathname + window.location.search + window.location.hash;
-  if (next !== current) window.history.replaceState(null, "", next);
+  if (next === current) return;
+  if (mode === "push") window.history.pushState({ p: id, v: versionId }, "", next);
+  else window.history.replaceState({ p: id, v: versionId }, "", next);
 }
 
 type ThreadItem =
@@ -147,6 +153,10 @@ export function App() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const scrollToEndAfterBusy = useRef(false);
   const navSeq = useRef(0);
+  const currentRef = useRef<Project | null>(null);
+  const narrowRef = useRef(narrow);
+  currentRef.current = current;
+  narrowRef.current = narrow;
 
   useEffect(() => {
     const media = window.matchMedia(NARROW_QUERY);
@@ -154,6 +164,64 @@ export function App() {
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const projectId = projectIdFromUrl();
+      const versionId = versionIdFromUrl();
+      if (!projectId) {
+        navSeq.current += 1;
+        setOpening(false);
+        setCurrent(null);
+        setViewingId(null);
+        setPreviewOpen(false);
+        setError(null);
+        sessionStorage.removeItem(OPEN_KEY);
+        return;
+      }
+      const opened = currentRef.current;
+      if (opened && opened.id === projectId) {
+        if (versionId && opened.versions.some((item) => item.id === versionId)) {
+          setViewingId(versionId);
+          setPreviewOpen(narrowRef.current);
+        } else {
+          setPreviewOpen(false);
+        }
+        return;
+      }
+      const seq = ++navSeq.current;
+      setOpening(true);
+      setPreviewOpen(false);
+      sessionStorage.setItem(OPEN_KEY, projectId);
+      void (async () => {
+        try {
+          const project = await getProject(projectId);
+          if (seq !== navSeq.current) return;
+          const previewId =
+            versionId && project.versions.some((item) => item.id === versionId)
+              ? versionId
+              : focusVersion(project);
+          showProject(project, {
+            previewVersionId: previewId,
+            openPreview: !!versionId && narrowRef.current,
+            history: "replace",
+          });
+        } catch (err) {
+          if (seq !== navSeq.current) return;
+          sessionStorage.removeItem(OPEN_KEY);
+          writeProjectUrl(null, null, "replace");
+          setError(err instanceof Error ? err.message : "这一页没有打开");
+          setCurrent(null);
+          setViewingId(null);
+          setPreviewOpen(false);
+        } finally {
+          if (seq === navSeq.current) setOpening(false);
+        }
+      })();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   useEffect(() => {
@@ -187,22 +255,30 @@ export function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [current?.id, viewingId, busy]);
 
-  function showProject(project: Project, options?: { previewVersionId?: string | null; openPreview?: boolean }) {
+  function showProject(
+    project: Project,
+    options?: {
+      previewVersionId?: string | null;
+      openPreview?: boolean;
+      history?: "push" | "replace";
+    },
+  ) {
     const nextView = options?.previewVersionId || focusVersion(project);
+    const historyMode = options?.history || "replace";
     setCurrent(repairProjectMessages(project));
     setViewingId(nextView);
     sessionStorage.setItem(OPEN_KEY, project.id);
     const shouldPreview = options?.openPreview ?? (narrow && !!versionIdFromUrl());
     if (shouldPreview && nextView) {
       setPreviewOpen(true);
-      writeProjectUrl(project.id, nextView);
+      writeProjectUrl(project.id, nextView, historyMode);
     } else {
       setPreviewOpen(false);
-      writeProjectUrl(project.id, null);
+      writeProjectUrl(project.id, null, historyMode);
     }
   }
 
-  function showDashboard() {
+  function showDashboard(historyMode: "push" | "replace" = "push") {
     navSeq.current += 1;
     setOpening(false);
     setCurrent(null);
@@ -210,13 +286,18 @@ export function App() {
     setPreviewOpen(false);
     setError(null);
     sessionStorage.removeItem(OPEN_KEY);
-    writeProjectUrl(null, null);
+    writeProjectUrl(null, null, historyMode);
   }
 
   function closeMobilePreview() {
     if (!current) return;
+    // Prefer history.back so the system swipe-back gesture matches the button.
+    if (versionIdFromUrl()) {
+      window.history.back();
+      return;
+    }
     setPreviewOpen(false);
-    writeProjectUrl(current.id, null);
+    writeProjectUrl(current.id, null, "replace");
   }
 
   useEffect(() => {
@@ -255,7 +336,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!narrow) setPreviewOpen(false);
+    if (!narrow) {
+      setPreviewOpen(false);
+      const projectId = projectIdFromUrl();
+      if (projectId && versionIdFromUrl()) writeProjectUrl(projectId, null, "replace");
+    }
   }, [narrow]);
 
   useEffect(() => {
@@ -306,16 +391,16 @@ export function App() {
     setViewingId(null);
     setPreviewOpen(false);
     sessionStorage.setItem(OPEN_KEY, id);
-    writeProjectUrl(id, null);
+    writeProjectUrl(id, null, "push");
     try {
       const opened = await getProject(id);
       if (seq !== navSeq.current) return;
-      showProject(opened, { openPreview: false });
+      showProject(opened, { openPreview: false, history: "replace" });
     } catch (err) {
       if (seq !== navSeq.current) return;
       setOpening(false);
       sessionStorage.removeItem(OPEN_KEY);
-      writeProjectUrl(null, null);
+      writeProjectUrl(null, null, "replace");
       setError(err instanceof Error ? err.message : "这一页没有打开");
       return;
     }
@@ -332,7 +417,6 @@ export function App() {
     const now = new Date().toISOString();
     // Drop any stale console identity before entering a brand-new project.
     sessionStorage.removeItem(OPEN_KEY);
-    writeProjectUrl(null, null);
     setPreviewOpen(false);
     setViewingId(null);
     setInstruction("");
@@ -368,22 +452,22 @@ export function App() {
       const created = await createProject(text);
       if (seq !== navSeq.current) return;
       createdId = created.id;
-      showProject(created, { openPreview: false });
+      showProject(created, { openPreview: false, history: "push" });
       void refreshList();
       const done = await generateProject(created.id);
       if (seq !== navSeq.current) return;
       scrollToEndAfterBusy.current = true;
-      showProject(done, { openPreview: false });
+      showProject(done, { openPreview: false, history: "replace" });
       await refreshList();
     } catch (err) {
       if (seq !== navSeq.current) return;
       setError(err instanceof Error ? err.message : "生成失败");
       try {
-        if (createdId) showProject(await getProject(createdId), { openPreview: false });
-        else showDashboard();
+        if (createdId) showProject(await getProject(createdId), { openPreview: false, history: "replace" });
+        else showDashboard("replace");
         await refreshList();
       } catch {
-        if (!createdId) showDashboard();
+        if (!createdId) showDashboard("replace");
       }
     } finally {
       if (seq === navSeq.current) {
@@ -399,11 +483,12 @@ export function App() {
     setError(null);
     setViewingId(versionId);
     if (narrow) {
+      const historyMode = previewOpen ? "replace" : "push";
       setPreviewOpen(true);
-      writeProjectUrl(projectId, versionId);
+      writeProjectUrl(projectId, versionId, historyMode);
     } else {
       setPreviewOpen(false);
-      writeProjectUrl(projectId, null);
+      writeProjectUrl(projectId, null, "replace");
     }
     try {
       const next = await selectVersion(projectId, versionId);
@@ -414,7 +499,7 @@ export function App() {
       setError(err instanceof Error ? err.message : "打开预览失败");
       if (narrow) {
         setPreviewOpen(false);
-        writeProjectUrl(projectId, null);
+        writeProjectUrl(projectId, null, "replace");
       }
     }
   }
@@ -538,7 +623,7 @@ export function App() {
     >
       {!mobilePreview && (
         <header className="top">
-          <button type="button" className="brand" onClick={showDashboard} disabled={!ready}>
+          <button type="button" className="brand" onClick={() => showDashboard()} disabled={!ready}>
             <GlyphBadge className="mark" size={32} fontSize={15} dy={1.2}>
               页
             </GlyphBadge>
