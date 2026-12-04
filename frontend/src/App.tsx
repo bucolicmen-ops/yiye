@@ -239,6 +239,41 @@ export function App() {
     if (!narrow) setPreviewOpen(false);
   }, [narrow]);
 
+  useEffect(() => {
+    const active = narrow && previewOpen && !!current && !!viewingId;
+    if (!active) {
+      document.body.classList.remove("is-mobile-previewing");
+      document.documentElement.style.removeProperty("--app-height");
+      document.documentElement.style.removeProperty("--app-offset-top");
+      return;
+    }
+    document.body.classList.add("is-mobile-previewing");
+    const syncHeight = () => {
+      const viewport = window.visualViewport;
+      const height = Math.round(viewport?.height || window.innerHeight);
+      document.documentElement.style.setProperty("--app-height", height + "px");
+      // iOS Chrome shifts the layout viewport when the URL bar collapses.
+      if (viewport) {
+        document.documentElement.style.setProperty(
+          "--app-offset-top",
+          Math.round(viewport.offsetTop) + "px",
+        );
+      }
+    };
+    syncHeight();
+    window.visualViewport?.addEventListener("resize", syncHeight);
+    window.visualViewport?.addEventListener("scroll", syncHeight);
+    window.addEventListener("resize", syncHeight);
+    return () => {
+      document.body.classList.remove("is-mobile-previewing");
+      document.documentElement.style.removeProperty("--app-height");
+      document.documentElement.style.removeProperty("--app-offset-top");
+      window.visualViewport?.removeEventListener("resize", syncHeight);
+      window.visualViewport?.removeEventListener("scroll", syncHeight);
+      window.removeEventListener("resize", syncHeight);
+    };
+  }, [narrow, previewOpen, current, viewingId]);
+
   async function refreshList() {
     setProjects(await listProjects());
   }

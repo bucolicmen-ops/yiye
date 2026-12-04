@@ -31,7 +31,25 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: var(--bg); }
+html {
+  height: 100%;
+  background: var(--bg);
+}
+body {
+  margin: 0;
+  min-height: 100%;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+#root {
+  min-height: 100%;
+  min-height: 100dvh;
+}
+body.is-mobile-previewing {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
 button, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
@@ -77,6 +95,12 @@ button.brand { border: 0; background: transparent; padding: 0; text-align: left;
   border: 0;
   background: transparent;
   padding: 0;
+}
+.shell.mobile-previewing .preview-back-float {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: calc(env(safe-area-inset-left, 0px) + 10px);
+  z-index: 40;
 }
 .brand p { margin: 0; color: var(--muted); font-size: 12px; }
 .brand strong { display: block; letter-spacing: -0.03em; }
@@ -1099,27 +1123,51 @@ button.think-header:disabled {
 
 @media (max-width: 960px) {
   .shell {
-    height: 100vh;
+    height: 100%;
     height: 100dvh;
-    min-height: 100vh;
+    min-height: 100%;
     min-height: 100dvh;
     overflow-x: hidden;
   }
   .shell.mobile-previewing {
+    position: fixed;
+    top: var(--app-offset-top, 0px);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    height: var(--app-height, 100dvh);
+    max-height: var(--app-height, 100dvh);
     overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .shell.mobile-previewing .preview-back-float {
+    top: calc(var(--app-offset-top, 0px) + env(safe-area-inset-top, 0px) + 10px);
   }
   .shell.mobile-previewing .preview-page {
-    height: 100vh;
-    height: 100dvh;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
   }
   .shell.mobile-previewing .preview-page-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    /* Keep content clear of the floating back control + notch. */
+    padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+  .shell.mobile-previewing .preview-frame.sized {
+    min-height: 0;
   }
   .shell.mobile-previewing .preview-frame:not(.sized) {
-    min-height: 100%;
-    height: 100%;
+    min-height: calc(100% - env(safe-area-inset-top, 0px) - 52px);
+    height: auto;
   }
   .workspace.chat-only {
     flex-direction: column;
