@@ -645,17 +645,17 @@ textarea {
   align-items: center;
   justify-content: center;
   column-gap: 6px;
-  height: 32px;
+  height: 36px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
   border: 0;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
   font-size: 13px;
-  font-weight: 500;
-  line-height: 32px;
+  font-weight: 600;
+  line-height: 36px;
   white-space: nowrap;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 .version-card-action-icon {
   width: 14px;
@@ -669,7 +669,7 @@ textarea {
   vertical-align: middle;
 }
 .version-card.on .version-card-action {
-  background: rgba(255, 255, 255, 0.95);
+  background: #fff;
   color: var(--ink);
 }
 .version-card-tools {
@@ -681,21 +681,23 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
   text-decoration: none;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: none;
 }
 .version-card-tool:hover {
+  border-style: solid;
   border-color: var(--send-muted);
-  background: #fff;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.55);
 }
 .version-card-tool:disabled {
   opacity: 0.55;
@@ -703,11 +705,13 @@ textarea {
 }
 .version-card.on .version-card-tool {
   border-color: rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--ink);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
 }
 .version-card.on .version-card-tool:hover {
-  background: #fff;
+  border-style: solid;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 .version-tools { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 2px 0; }
 .text-btn {
