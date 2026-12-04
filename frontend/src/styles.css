@@ -693,9 +693,13 @@ textarea {
   padding: 0 2px;
   resize: none;
   line-height: 1.5;
+  font-size: 14px;
   color: var(--ink);
 }
-.composer-input::placeholder { color: var(--send-muted); }
+.composer-input::placeholder {
+  color: var(--send-muted);
+  font-size: 13px;
+}
 .composer-input:focus { outline: none; }
 .composer-bar {
   display: flex;
