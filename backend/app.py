@@ -809,7 +809,14 @@ async def _build_lanes(prompt: str, storage_key: str) -> list:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True}
+    data_root = db.data_dir()
+    db_path = data_root / "yiye.db"
+    persistence = {
+        "data_dir": str(data_root),
+        "db_exists": db_path.is_file(),
+        "db_bytes": db_path.stat().st_size if db_path.is_file() else 0,
+    }
+    return {"ok": True, "persistence": persistence}
 
 
 @app.get("/api/system/config")

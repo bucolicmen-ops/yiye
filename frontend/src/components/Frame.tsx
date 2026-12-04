@@ -8,17 +8,11 @@ const PREVIEW_CSP =
 const SHIM = `
 (function () {
   var SCOPE = "__SCOPE__";
+  var PARENT_ORIGIN = "__PARENT_ORIGIN__";
   var cache = Object.create(null);
   var ready = false;
   function persist(type, key, value) {
-    try {
-      window.parent.postMessage(
-        { type: type, scope: SCOPE, key: key, value: value },
-        window.location.origin === "null" ? "*" : window.location.origin
-      );
-    } catch (err) {
-      window.parent.postMessage({ type: type, scope: SCOPE, key: key, value: value }, "*");
-    }
+    window.parent.postMessage({ type: type, scope: SCOPE, key: key, value: value }, PARENT_ORIGIN);
   }
   var api = {
     getItem: function (key) {
@@ -130,6 +124,7 @@ table {
 <script>
 (function () {
   var SCOPE = "__SCOPE__";
+  var PARENT_ORIGIN = "__PARENT_ORIGIN__";
   function reportHeight() {
     try {
       var doc = document.documentElement;
@@ -140,7 +135,10 @@ table {
         body ? body.scrollHeight : 0,
         body ? body.offsetHeight : 0
       );
-      parent.postMessage({ type: "yiye-preview-height", scope: SCOPE, height: height }, "*");
+      parent.postMessage(
+        { type: "yiye-preview-height", scope: SCOPE, height: height },
+        PARENT_ORIGIN
+      );
     } catch (err) {}
   }
   function unlockScroll() {
@@ -178,9 +176,16 @@ table {
 })();
 </script>`;
 
-function injectPreview(html: string, scope: string): string {
-  const shim = "<script>" + SHIM.split("__SCOPE__").join(scope) + "</script>";
-  const mobileGuard = MOBILE_GUARD.split("__SCOPE__").join(scope);
+function injectPreview(html: string, scope: string, parentOrigin: string): string {
+  const origin = parentOrigin || "*";
+  const shim =
+    "<script>" +
+    SHIM.split("__SCOPE__").join(scope).split("__PARENT_ORIGIN__").join(origin) +
+    "</script>";
+  const mobileGuard = MOBILE_GUARD.split("__SCOPE__")
+    .join(scope)
+    .split("__PARENT_ORIGIN__")
+    .join(origin);
   const csp = '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '" />';
   const viewport =
     '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />';
@@ -222,7 +227,7 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
         if (!response.ok) throw new Error("预览加载失败");
         const html = await response.text();
         if (cancelled) return;
-        setSrcdoc(injectPreview(html, scope));
+        setSrcdoc(injectPreview(html, scope, window.location.origin));
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "预览加载失败");
       }
@@ -235,6 +240,8 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (iframeRef.current && event.source !== iframeRef.current.contentWindow) return;
+      // srcDoc frames use opaque origin "null"; reject anything else.
+      if (event.origin !== "null" && event.origin !== window.location.origin) return;
       const data = event.data as {
         type?: string;
         scope?: string;
@@ -248,6 +255,7 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
         return;
       }
       if (data.type === "yiye-storage-ready") {
+        // Target must be "*" for opaque srcDoc origins.
         iframeRef.current?.contentWindow?.postMessage(
           { type: "yiye-storage-init", scope, values: readBag(scope) },
           "*",
