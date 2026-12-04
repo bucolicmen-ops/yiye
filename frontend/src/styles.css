@@ -763,7 +763,10 @@ textarea {
   justify-content: flex-end;
   gap: 8px;
 }
-.composer-send {
+.composer-send,
+.hero-bar .composer-send {
+  appearance: none;
+  -webkit-appearance: none;
   width: 32px;
   height: 32px;
   border-radius: var(--radius-pill);
@@ -776,14 +779,20 @@ textarea {
   background: var(--send-muted);
   color: var(--surface);
 }
-.composer-send:not(:disabled) { background: var(--send); }
-.composer-send:disabled {
+.composer-send:not(:disabled),
+.hero-bar .composer-send:not(:disabled) {
+  background: var(--send);
+  color: var(--surface);
+}
+.composer-send:disabled,
+.hero-bar .composer-send:disabled {
   opacity: 1;
   cursor: default;
   background: var(--send-muted);
   color: var(--surface);
 }
-.composer-send svg { display: block; }
+.composer-send svg,
+.hero-bar .composer-send svg { display: block; }
 
 .version-row {
   display: flex;
