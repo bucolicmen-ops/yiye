@@ -393,7 +393,8 @@ def _rewrite_prompt_blurbs(project_id: str, prompt: str) -> None:
 
 
 def _refresh_workspace(workspace_id: str, force: bool = False) -> None:
-    """Migrate titles/blurbs once per process (or when forced)."""
+    """Merge duplicates always; migrate titles/blurbs once per process (or when forced)."""
+    db.merge_duplicate_projects(workspace_id)
     if not force and workspace_id in _migrated_workspaces:
         return
     for row in db.list_projects(workspace_id):
@@ -858,12 +859,13 @@ def projects(request: Request) -> dict:
 def create_project(body: PromptBody, request: Request) -> dict:
     workspace = _workspace(request)
     prompt = _clean(body.prompt, 2000, "先写一句话需求")
-    # Local title only — do not block create on an LLM round-trip.
-    # Same prompt always creates a new project; disambiguate identical titles.
-    title = db.unique_project_title(workspace["id"], llm.quick_title(prompt, "project"))
+    db.merge_duplicate_projects(workspace["id"])
+    existing = db.find_project_id_by_prompt(workspace["id"], prompt)
+    if existing:
+        return _detail(workspace["id"], existing)
     project_id = db.create_project(
         workspace["id"],
-        title,
+        llm.quick_title(prompt, "project"),
         prompt,
     )
     _say(project_id, "user", prompt, author="user")

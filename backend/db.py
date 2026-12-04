@@ -169,24 +169,6 @@ def find_project_id_by_prompt(workspace_id: str, prompt: str) -> Optional[str]:
     return None
 
 
-def unique_project_title(workspace_id: str, title: str) -> str:
-    base = (title or "未命名").strip() or "未命名"
-    with db() as conn:
-        rows = conn.execute(
-            "SELECT title FROM projects WHERE workspace_id = ?",
-            (workspace_id,),
-        ).fetchall()
-    existing = {row["title"] for row in rows}
-    if base not in existing:
-        return base
-    index = 2
-    while True:
-        candidate = "%s（%s）" % (base, index)
-        if candidate not in existing:
-            return candidate
-        index += 1
-
-
 def merge_duplicate_projects(workspace_id: str) -> None:
     with db() as conn:
         rows = conn.execute(

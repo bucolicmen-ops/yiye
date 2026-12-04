@@ -125,19 +125,19 @@ class AppTests(unittest.TestCase):
         self.assertIn('class="brief">可拖拽项目看板</p>', page.text)
         self.assertNotIn('class="brief">%s</p>' % prompt, page.text)
 
-    def test_same_prompt_creates_separate_projects(self):
+    def test_same_prompt_stays_one_project(self):
         prompt = "我要一个带优先级、截止日、拖拽排序的项目看板"
         first = self.client.post("/api/projects", json={"prompt": prompt})
         second = self.client.post("/api/projects", json={"prompt": "  " + prompt + "  "})
         self.assertEqual(first.status_code, 200)
-        self.assertEqual(second.status_code, 200)
-        self.assertNotEqual(second.json()["id"], first.json()["id"])
-        self.assertNotEqual(second.json()["title"], first.json()["title"])
-        self.assertTrue(second.json()["title"].startswith(first.json()["title"]))
+        self.assertEqual(second.json()["id"], first.json()["id"])
+        self.assertEqual(first.json()["title"], "可拖拽项目看板")
+        again = self.client.post("/api/projects", json={"prompt": prompt})
+        self.client.post("/api/projects/%s/generate" % again.json()["id"])
         listed = self.client.get("/api/projects")
-        ids = {item["id"] for item in listed.json()["projects"]}
-        self.assertIn(first.json()["id"], ids)
-        self.assertIn(second.json()["id"], ids)
+        same = [item for item in listed.json()["projects"] if item["prompt"] == prompt or prompt in item["prompt"]]
+        self.assertEqual(len([item for item in listed.json()["projects"] if item["id"] == first.json()["id"]]), 1)
+        self.assertEqual(same[0]["title"], "可拖拽项目看板")
 
     def test_rename_and_delete_project(self):
         created = self.client.post(
