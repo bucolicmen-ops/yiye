@@ -62,6 +62,44 @@ class ScoreTests(unittest.TestCase):
         self.assertIn("<body>页面</body>", extracted)
         self.assertNotIn("先解释", extracted)
 
+    def test_truncated_output_retries_with_higher_budget(self):
+        from unittest.mock import patch
+
+        import llm
+
+        calls = []
+
+        def fake_chat(system, user, temperature, max_tokens):
+            calls.append(max_tokens)
+            if len(calls) == 1:
+                raise llm.TruncatedOutput("模型输出被截断")
+            return "<!DOCTYPE html><html><body><p>ok</p></body></html>"
+
+        with patch.object(llm, "_chat", side_effect=fake_chat):
+            page = llm.generate_html("看板", "yiye_demo", "交互优先", 0.7)
+        self.assertIn("<body>", page)
+        self.assertEqual(calls, [12288, 16384])
+
+    def test_revise_truncation_retries_with_smaller_context(self):
+        from unittest.mock import patch
+
+        import llm
+
+        calls = []
+
+        def fake_chat(system, user, temperature, max_tokens):
+            calls.append((max_tokens, "已压缩" in system, len(user)))
+            if len(calls) < 3:
+                raise llm.TruncatedOutput("模型输出被截断")
+            return "<!DOCTYPE html><html><body><input><button>ok</button></body></html>"
+
+        with patch.object(llm, "_chat", side_effect=fake_chat):
+            page = llm.revise_html("看板", "x" * 50000, "把主色换成蓝色", "yiye_demo")
+        self.assertIn("<button>", page)
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(calls[1][1])
+        self.assertLess(calls[2][2], calls[0][2])
+
 
 class AppTests(unittest.TestCase):
     def setUp(self):
@@ -294,6 +332,8 @@ class AppTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn('sandbox="allow-scripts allow-forms"', frame)
         self.assertNotIn("allow-same-origin", frame)
+        self.assertIn("yiye-storage", frame)
+        self.assertIn("srcDoc", frame)
 
     def _generate(self, prompt: str) -> str:
         created = self.client.post("/api/projects", json={"prompt": prompt})

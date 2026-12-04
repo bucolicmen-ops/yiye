@@ -1,11 +1,202 @@
+import { useEffect, useRef, useState } from "react";
 import { Version, previewUrl } from "../api";
 
+const PREVIEW_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; " +
+  "img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';";
+
+const SHIM = `
+(function () {
+  var SCOPE = "__SCOPE__";
+  var cache = Object.create(null);
+  var ready = false;
+  function persist(type, key, value) {
+    try {
+      window.parent.postMessage(
+        { type: type, scope: SCOPE, key: key, value: value },
+        window.location.origin === "null" ? "*" : window.location.origin
+      );
+    } catch (err) {
+      window.parent.postMessage({ type: type, scope: SCOPE, key: key, value: value }, "*");
+    }
+  }
+  var api = {
+    getItem: function (key) {
+      key = String(key);
+      return Object.prototype.hasOwnProperty.call(cache, key) ? cache[key] : null;
+    },
+    setItem: function (key, value) {
+      key = String(key);
+      cache[key] = String(value);
+      persist("yiye-storage-set", key, cache[key]);
+    },
+    removeItem: function (key) {
+      key = String(key);
+      delete cache[key];
+      persist("yiye-storage-remove", key, null);
+    },
+    clear: function () {
+      cache = Object.create(null);
+      persist("yiye-storage-clear", null, null);
+    },
+    key: function (index) {
+      return Object.keys(cache)[index] || null;
+    },
+    get length() {
+      return Object.keys(cache).length;
+    }
+  };
+  try {
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get: function () {
+        return api;
+      }
+    });
+  } catch (err) {
+    /* ignore */
+  }
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "yiye-storage-init" || data.scope !== SCOPE) return;
+    cache = Object.create(null);
+    var values = data.values || {};
+    Object.keys(values).forEach(function (key) {
+      cache[key] = String(values[key]);
+    });
+    ready = true;
+  });
+  persist("yiye-storage-ready", null, null);
+})();
+`;
+
+function bagKey(projectId: string, versionId: string) {
+  return "yiye:preview:" + projectId + ":" + versionId;
+}
+
+function readBag(key: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, string> = {};
+    Object.keys(parsed || {}).forEach((name) => {
+      out[name] = String(parsed[name]);
+    });
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeBag(key: string, values: Record<string, string>) {
+  localStorage.setItem(key, JSON.stringify(values));
+}
+
+function injectPreview(html: string, scope: string): string {
+  const shim = "<script>" + SHIM.split("__SCOPE__").join(scope) + "</script>";
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '" />';
+  const lower = html.toLowerCase();
+  const headAt = lower.indexOf("<head");
+  if (headAt >= 0) {
+    const close = html.indexOf(">", headAt);
+    if (close >= 0) {
+      return html.slice(0, close + 1) + meta + shim + html.slice(close + 1);
+    }
+  }
+  const htmlAt = lower.indexOf("<html");
+  if (htmlAt >= 0) {
+    const close = html.indexOf(">", htmlAt);
+    if (close >= 0) {
+      return html.slice(0, close + 1) + "<head>" + meta + shim + "</head>" + html.slice(close + 1);
+    }
+  }
+  return meta + shim + html;
+}
+
 export function Frame({ projectId, version }: { projectId: string; version: Version }) {
+  const scope = bagKey(projectId, version.id);
+  const [srcdoc, setSrcdoc] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSrcdoc(null);
+    setError(null);
+    (async () => {
+      try {
+        const response = await fetch(previewUrl(projectId, version.id), { credentials: "include" });
+        if (!response.ok) throw new Error("预览加载失败");
+        const html = await response.text();
+        if (cancelled) return;
+        setSrcdoc(injectPreview(html, scope));
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "预览加载失败");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, version.id, scope]);
+
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (iframeRef.current && event.source !== iframeRef.current.contentWindow) return;
+      const data = event.data as {
+        type?: string;
+        scope?: string;
+        key?: string | null;
+        value?: string | null;
+      };
+      if (!data || data.scope !== scope) return;
+      if (data.type === "yiye-storage-ready") {
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: "yiye-storage-init", scope, values: readBag(scope) },
+          "*",
+        );
+        return;
+      }
+      if (data.type === "yiye-storage-set" && data.key != null && data.value != null) {
+        const next = readBag(scope);
+        next[data.key] = data.value;
+        writeBag(scope, next);
+        return;
+      }
+      if (data.type === "yiye-storage-remove" && data.key != null) {
+        const next = readBag(scope);
+        delete next[data.key];
+        writeBag(scope, next);
+        return;
+      }
+      if (data.type === "yiye-storage-clear") {
+        writeBag(scope, {});
+      }
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [scope]);
+
+  if (error) {
+    return <div className="empty-preview">{error}</div>;
+  }
+  if (!srcdoc) {
+    return (
+      <div className="empty-preview">
+        <div className="boot-loading">
+          <span className="boot-spinner" aria-hidden="true" />
+          加载预览…
+        </div>
+      </div>
+    );
+  }
+
   return (
     <iframe
+      ref={iframeRef}
       title={"预览 " + version.label}
       sandbox="allow-scripts allow-forms"
-      src={previewUrl(projectId, version.id)}
+      srcDoc={srcdoc}
     />
   );
 }

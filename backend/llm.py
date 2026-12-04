@@ -1,5 +1,7 @@
 import os
 import re
+from typing import Optional
+
 import httpx
 
 
@@ -37,19 +39,35 @@ def generate_html(prompt: str, storage_key: str, focus: str, temperature: float)
     return _complete(SYSTEM, user, temperature)
 
 
+class TruncatedOutput(RuntimeError):
+    """Raised when the model hits max_tokens before finishing the HTML."""
+
+
 def revise_html(prompt: str, previous_html: str, instruction: str, storage_key: str) -> str:
-    clipped = previous_html
-    if len(clipped) > 60000:
-        clipped = clipped[:60000] + "\n<!-- 上一版过长，已截断 -->"
     system = (
         SYSTEM
         + "\n在上一版 HTML 上按修改意见重做，输出完整的新 HTML。不要只给 diff。\n"
         + "保留原来的 localStorage 键，不要把已经存下的数据换到新键上。\n"
     )
-    user = (
-        "原始需求：%s\n修改意见：%s\nlocalStorage 键前缀：%s\n上一版 HTML：\n%s"
-    ) % (prompt, instruction, storage_key, clipped)
-    return _complete(system, user, 0.4)
+    last_error: Optional[BaseException] = None
+    for index, (clip_len, max_tokens) in enumerate(((45000, 12288), (28000, 12288), (16000, 16384))):
+        clipped = previous_html
+        if len(clipped) > clip_len:
+            clipped = clipped[:clip_len] + "\n<!-- 上一版过长，已截断 -->"
+        extra = ""
+        if index > 0:
+            extra = "\n上一版输入已压缩。请输出完整但尽量精简的 HTML，务必以 </html> 结束。"
+        user = (
+            "原始需求：%s\n修改意见：%s\nlocalStorage 键前缀：%s\n上一版 HTML：\n%s"
+        ) % (prompt, instruction, storage_key, clipped)
+        try:
+            return extract_html(_chat(system + extra, user, 0.4, max_tokens))
+        except TruncatedOutput as exc:
+            last_error = exc
+            continue
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("模型输出被截断")
 
 
 def summarize_title(text: str, role: str) -> str:
@@ -132,7 +150,16 @@ def _complete_text(system: str, user: str, temperature: float) -> str:
 
 
 def _complete(system: str, user: str, temperature: float) -> str:
-    return extract_html(_chat(system, user, temperature, 8192))
+    last_error: Optional[BaseException] = None
+    for max_tokens in (12288, 16384):
+        try:
+            return extract_html(_chat(system, user, temperature, max_tokens))
+        except TruncatedOutput as exc:
+            last_error = exc
+            continue
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("模型输出被截断")
 
 
 def _chat(system: str, user: str, temperature: float, max_tokens: int) -> str:
@@ -160,7 +187,7 @@ def _chat(system: str, user: str, temperature: float, max_tokens: int) -> str:
         raise RuntimeError("模型接口返回 %s" % response.status_code)
     choice = response.json()["choices"][0]
     if choice.get("finish_reason") == "length":
-        raise RuntimeError("模型输出被截断")
+        raise TruncatedOutput("模型输出被截断")
     return choice["message"]["content"]
 
 
@@ -170,6 +197,8 @@ def retryable(exc: BaseException) -> bool:
         return False
     if message.startswith("模型接口返回 4") and "429" not in message:
         return False
+    if isinstance(exc, TruncatedOutput):
+        return True
     if isinstance(exc, (httpx.HTTPError, RuntimeError, TimeoutError)):
         return True
     return False

@@ -71,7 +71,7 @@ python3 -m unittest test_app.py
 - `backend/llm.py`：模型调用。超时或不合格页面会再试一次
 - `backend/score.py`：打分。完整、可操作、能保存是最低线，达不到就不算生成成功
 - `backend/mocks.py`、`backend/templates/`：示例页（视觉 / 交互两路；交互路看板带拖拽）
-- `frontend/src`：工作台、对话里的版本卡片、右侧单页预览、回退和修改。预览 iframe 不带 `allow-same-origin`，避免生成页脚本访问父页
+- `frontend/src`：工作台、对话里的版本卡片、右侧单页预览、回退和修改。预览用 `srcDoc` 沙箱（无 `allow-same-origin`），经 postMessage 把生成页 `localStorage` 托到壳，刷新可保留
 
 ## 技术栈
 
