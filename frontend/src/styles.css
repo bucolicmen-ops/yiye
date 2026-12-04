@@ -768,6 +768,25 @@ button.think-header:disabled {
     width: 100%;
     max-width: none;
   }
+  .version-card-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-right: 12px;
+  }
+  .version-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 12px 0 12px 14px;
+  }
+  .version-card-action {
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    flex: none;
+  }
   .hero h1 { font-size: 32px; }
   .dash-wrap { padding: 8px 16px 48px; }
 }
