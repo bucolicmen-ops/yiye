@@ -324,11 +324,11 @@ textarea {
   min-height: 0;
   overflow: auto;
   scrollbar-gutter: stable;
-  padding: 20px 12px 12px 4px;
+  padding: 20px 16px 12px 10px;
 }
 .chat-dock {
   flex: none;
-  padding: 12px 12px 4px 4px;
+  padding: 12px 16px 4px 10px;
   background: var(--bg);
 }
 .preview {
