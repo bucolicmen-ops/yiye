@@ -389,6 +389,7 @@ class AppTests(unittest.TestCase):
         self.assertIn('sandbox="allow-scripts allow-forms"', frame)
         self.assertNotIn("allow-same-origin", frame)
         self.assertIn("yiye-storage", frame)
+        self.assertIn("__INITIAL__", frame)
         self.assertIn("srcDoc", frame)
 
     def _generate(self, prompt: str) -> str:

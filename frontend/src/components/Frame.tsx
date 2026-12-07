@@ -9,8 +9,12 @@ const SHIM = `
 (function () {
   var SCOPE = "__SCOPE__";
   var PARENT_ORIGIN = "__PARENT_ORIGIN__";
+  // Seed synchronously so page scripts never read an empty store before postMessage init.
   var cache = Object.create(null);
-  var ready = false;
+  var seeded = __INITIAL__;
+  Object.keys(seeded || {}).forEach(function (key) {
+    cache[key] = String(seeded[key]);
+  });
   function persist(type, key, value) {
     window.parent.postMessage({ type: type, scope: SCOPE, key: key, value: value }, PARENT_ORIGIN);
   }
@@ -58,11 +62,19 @@ const SHIM = `
     Object.keys(values).forEach(function (key) {
       cache[key] = String(values[key]);
     });
-    ready = true;
   });
   persist("yiye-storage-ready", null, null);
 })();
 `;
+
+function embedJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
 
 function bagKey(projectId: string, versionId: string) {
   return "yiye:preview:" + projectId + ":" + versionId;
@@ -176,11 +188,21 @@ table {
 })();
 </script>`;
 
-function injectPreview(html: string, scope: string, parentOrigin: string): string {
+function injectPreview(
+  html: string,
+  scope: string,
+  parentOrigin: string,
+  initial: Record<string, string>,
+): string {
   const origin = parentOrigin || "*";
   const shim =
     "<script>" +
-    SHIM.split("__SCOPE__").join(scope).split("__PARENT_ORIGIN__").join(origin) +
+    SHIM.split("__SCOPE__")
+      .join(scope)
+      .split("__PARENT_ORIGIN__")
+      .join(origin)
+      .split("__INITIAL__")
+      .join(embedJson(initial)) +
     "</script>";
   const mobileGuard = MOBILE_GUARD.split("__SCOPE__")
     .join(scope)
@@ -227,7 +249,7 @@ export function Frame({ projectId, version }: { projectId: string; version: Vers
         if (!response.ok) throw new Error("预览加载失败");
         const html = await response.text();
         if (cancelled) return;
-        setSrcdoc(injectPreview(html, scope, window.location.origin));
+        setSrcdoc(injectPreview(html, scope, window.location.origin, readBag(scope)));
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "预览加载失败");
       }
